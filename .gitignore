@@ -89,3 +89,9 @@ temp/
 create-certificate.ps1
 certificate.pfx
 .github/workflows/release.yml
+
+# QSolver 2 (Tauri)
+node_modules/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/schemas/
