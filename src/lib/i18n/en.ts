@@ -105,6 +105,7 @@ export const en: typeof tr = {
   shortcut: 'Shortcut',
   recording: 'Press keys',
   notRegistered: '{hotkey} could not be registered and does not work. Choose another shortcut.',
+  autostart: 'Start with Windows',
   theme: 'Theme',
   system: 'System',
   light: 'Light',

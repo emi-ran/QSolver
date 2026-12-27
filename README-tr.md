@@ -15,7 +15,7 @@ Ekrandaki soruyu seç, yapay zekanın cevabı hemen altında ince bir çubukta �
 - Gemini ya da OpenAI uyumlu herhangi bir endpoint kullanılabilir: OpenRouter, kendi sunucun gibi.
 - Birden çok sağlayıcı ve anahtar eklenir, açılıp kapatılır, sabit sırayla ya da dönüşümlü kullanılır. Biri hata verir veya sınıra takılırsa sıradaki devreye girer.
 - Her çözüm ekran görüntüsü, adımları ve süresiyle saklanır, içinde aranabilir.
-- Yalnız cevap modu, üç düşünme seviyesi, açık ve koyu tema, Türkçe ve İngilizce arayüz.
+- Yalnız cevap modu, üç düşünme seviyesi, Windows ile başlatma, açık ve koyu tema, Türkçe ve İngilizce arayüz.
 
 ![Çözümler](docs/images/solutions.png)
 

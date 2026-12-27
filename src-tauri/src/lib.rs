@@ -160,6 +160,8 @@ pub fn run() {
         get_settings,
         save_settings,
         get_hotkey_status,
+        get_autostart,
+        set_autostart,
         list_providers,
         save_provider,
         delete_provider,
@@ -205,6 +207,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(setup)
         .invoke_handler(move |invoke| match invoke.message.webview_ref().label() {
             "main" => main(invoke),

@@ -92,6 +92,8 @@ are Markdown with LaTeX in `$...$` and `$$...$$`.
 | `get_settings` | | `Settings` |
 | `save_settings` | `settings` | `Settings`; rejects `hotkey_taken` / `hotkey_invalid` and keeps the old hotkey |
 | `get_hotkey_status` | | `HotkeyStatus` |
+| `get_autostart` | | `boolean`; read from the system, not from `Settings` |
+| `set_autostart` | `enabled: boolean` | `boolean`, the state afterwards |
 | `list_providers` | | `Provider[]` |
 | `save_provider` | `provider: ProviderInput, apiKey: string \| null` | `Provider`; a non-empty `apiKey` is added as a new key, existing keys stay |
 | `delete_provider` | `id` | |

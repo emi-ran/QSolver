@@ -15,7 +15,7 @@ Select a question on your screen and get the answer from an AI model, in a thin 
 - Use Gemini or any OpenAI-compatible endpoint, such as OpenRouter or a local server.
 - Add several providers and keys, turn them on or off, and use them in a fixed order or in rotation. When one fails or hits its limit, the next one takes over.
 - Every solution is saved with its screenshot, steps and solve time, and can be searched.
-- Answer-only mode, three thinking levels, light and dark theme, Turkish and English.
+- Answer-only mode, three thinking levels, start with Windows, light and dark theme, Turkish and English.
 
 ![Solutions](docs/images/solutions.png)
 

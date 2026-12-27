@@ -2,6 +2,7 @@ use crate::{api, main_window, menu_text, native, session, store::*, types::*, Ba
 use serde::Serialize;
 use std::{sync::atomic::Ordering, time::Instant};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 type Data<'a> = State<'a, Backend>;
@@ -21,6 +22,21 @@ pub fn get_hotkey_status(data: Data<'_>) -> HotkeyStatus {
         hotkey: data.store.lock().unwrap().settings.hotkey.clone(),
         registered: data.registered.load(Ordering::Acquire),
     }
+}
+/// The system keeps this choice, so turning it off in Task Manager shows here too.
+#[tauri::command]
+pub fn get_autostart(app: AppHandle) -> Result<bool> {
+    app.autolaunch().is_enabled().map_err(storage)
+}
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool> {
+    let auto = app.autolaunch();
+    if enabled {
+        auto.enable().map_err(storage)?
+    } else if auto.is_enabled().map_err(storage)? {
+        auto.disable().map_err(storage)?
+    }
+    get_autostart(app)
 }
 #[tauri::command]
 pub fn save_settings(app: AppHandle, data: Data<'_>, settings: Settings) -> Result<Settings> {

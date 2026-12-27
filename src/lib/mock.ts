@@ -151,6 +151,8 @@ const commands: Handlers = {
     emit('settings-changed', next);
     return next;
   },
+  get_autostart: () => false,
+  set_autostart: ({ enabled }) => enabled,
   get_hotkey_status: () => ({ hotkey: settings.hotkey, registered: true }),
   list_providers: () => providers,
   save_provider: ({ provider, apiKey }) => {

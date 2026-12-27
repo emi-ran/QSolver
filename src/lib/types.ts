@@ -50,6 +50,8 @@ export interface Commands {
   get_settings: [undefined, Settings];
   save_settings: [{ settings: Settings }, Settings];
   get_hotkey_status: [undefined, HotkeyStatus];
+  get_autostart: [undefined, boolean];
+  set_autostart: [{ enabled: boolean }, boolean];
   list_providers: [undefined, Provider[]];
   save_provider: [{ provider: ProviderInput; apiKey: string | null }, Provider];
   delete_provider: [{ id: string }, void];

@@ -107,6 +107,7 @@ export const tr = {
   shortcut: 'Kısayol',
   recording: 'Tuşlara bas',
   notRegistered: '{hotkey} kaydedilemedi, şu an çalışmıyor. Başka bir kısayol seç.',
+  autostart: 'Windows ile başlat',
   theme: 'Tema',
   system: 'Sistem',
   light: 'Açık',

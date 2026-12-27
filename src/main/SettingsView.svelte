@@ -21,6 +21,8 @@
   let legacy = $state<LegacyStatus | null>(null);
   let imported = $state<LegacyStatus | null>(null);
   let importing = $state(false);
+  let autostart = $state(false);
+  let autostartError = $state<AppError | null>(null);
   let historyCount = $state(0);
   let cleared = $state(false);
   let update = $state<UpdateInfo | null>(null);
@@ -34,6 +36,21 @@
 
   async function refreshHotkey() {
     hotkey = await call('get_hotkey_status').catch(() => null);
+  }
+
+  async function refreshAutostart() {
+    autostart = await call('get_autostart').catch(() => false);
+  }
+
+  async function setAutostart(enabled: boolean) {
+    autostart = enabled;
+    autostartError = null;
+    try {
+      autostart = await call('set_autostart', { enabled });
+    } catch (reason) {
+      await refreshAutostart();
+      autostartError = toAppError(reason);
+    }
   }
 
   async function refreshCount() {
@@ -109,7 +126,7 @@
   }
 
   onMount(() => {
-    void Promise.all([refreshHotkey(), refreshCount(), refreshLegacy()]).then(() => (ready = true));
+    void Promise.all([refreshHotkey(), refreshAutostart(), refreshCount(), refreshLegacy()]).then(() => (ready = true));
     const stop = on('history-changed', () => {
       void refreshCount();
       if (legacy?.available) void refreshLegacy();
@@ -148,6 +165,13 @@
         {#if hotkey && !hotkey.registered}
           <p class="note error-text" role="alert">{t('notRegistered', { hotkey: hotkey.hotkey })}</p>
         {/if}
+      </div>
+      <div>
+        <div class="row">
+          <span>{t('autostart')}</span>
+          <Switch checked={autostart} label={t('autostart')} onchange={setAutostart} />
+        </div>
+        {@render failure(autostartError)}
       </div>
     </div>
 
