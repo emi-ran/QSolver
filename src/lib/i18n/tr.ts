@@ -87,6 +87,7 @@ export const tr = {
   modelName: 'Model',
   fetchModels: 'Modelleri getir',
   fetching: 'Getiriliyor',
+  noModel: 'Eşleşen model yok.',
   modelsFound: '{count} model bulundu.',
   test: 'Bağlantıyı test et',
   testing: 'Test ediliyor',

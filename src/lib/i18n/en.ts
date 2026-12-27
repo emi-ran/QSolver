@@ -85,6 +85,7 @@ export const en: typeof tr = {
   modelName: 'Model',
   fetchModels: 'Fetch models',
   fetching: 'Fetching',
+  noModel: 'No matching models.',
   modelsFound: '{count} models found.',
   test: 'Test connection',
   testing: 'Testing',

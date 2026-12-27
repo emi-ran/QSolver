@@ -1,7 +1,8 @@
 <script lang="ts">
   import { slide } from 'svelte/transition';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { call, toAppError } from '../lib/api';
+  import ComboBox from '../lib/components/ComboBox.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import { errorText, t } from '../lib/i18n/index.svelte';
@@ -26,6 +27,7 @@
   let result = $state.raw<ProviderTest | null>(null);
   let busy = $state<'models' | 'test' | 'save' | null>(null);
   let error = $state<AppError | null>(null);
+  let modelField = $state<ComboBox>();
   let revision = 0;
 
   const defaultName = $derived(kind === 'gemini' ? 'Gemini' : t('custom'));
@@ -69,7 +71,12 @@
       const args = { provider: input(), apiKey: key() };
       if (action === 'models') {
         const found = await call('list_models', { ...args, keyId: null });
-        if (started === revision) models = found;
+        if (started === revision) {
+          models = found;
+          await tick();
+          // The disabled button has dropped the focus; anywhere else means the user has moved on.
+          if (document.activeElement === document.body) void modelField?.show();
+        }
       } else if (action === 'test') {
         const tested = await call('test_provider', { ...args, keyId: null });
         if (started === revision) result = tested;
@@ -124,15 +131,15 @@
   {/if}
 
   <div class="field">
-    <label for="{uid}-model">{t('modelName')}</label>
+    <!-- Beside the label, where the open list does not cover it and nothing moves. -->
+    <div class="top">
+      <label for="{uid}-model">{t('modelName')}</label>
+      <span role="status">{models ? t('modelsFound', { count: models.length }) : ''}</span>
+    </div>
     <div class="inline">
-      <input id="{uid}-model" type="text" bind:value={model} list="{uid}-models" required spellcheck="false" />
-      <datalist id="{uid}-models">
-        {#each models ?? [] as item (item)}<option value={item}></option>{/each}
-      </datalist>
+      <ComboBox id="{uid}-model" bind:this={modelField} bind:value={model} options={models ?? []} onpick={changed} />
       <button type="button" disabled={busy !== null} onclick={() => run('models')}>{busy === 'models' ? t('fetching') : t('fetchModels')}</button>
     </div>
-    <p class="meta" role="status">{models ? t('modelsFound', { count: models.length }) : ''}</p>
   </div>
 
   <div class="buttons">
@@ -169,9 +176,11 @@
   .advanced { margin-left: -8px; gap: 4px; }
   .advanced :global(svg) { transition: rotate 160ms; }
   .advanced[aria-expanded='true'] :global(svg) { rotate: 180deg; }
+  .top { display: flex; justify-content: space-between; gap: 8px; }
   .inline { display: flex; gap: 8px; }
+  .inline > button { font-size: 13.5px; color: var(--ink); }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .spacer { flex: 1; }
   p { overflow-wrap: anywhere; }
-  [role='status']:not(:has(p)) { display: none; }
+  div[role='status']:not(:has(p)) { display: none; }
 </style>

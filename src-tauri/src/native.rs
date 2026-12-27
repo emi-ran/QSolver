@@ -220,6 +220,51 @@ pub fn test_image_png() -> Result<Vec<u8>> {
     }
     encode(&rgb, width as u32, height as u32)
 }
+/// A white cross with a dark edge. The system cross inverts what is under it, so it
+/// disappears on the mid grey that a dimmed white page turns into.
+fn cross(size: i32) -> Vec<u32> {
+    let unit = (size / 32).max(1);
+    let (centre, core, edge, length) = (size / 2, unit, unit * 2, unit * 12);
+    let mut pixels = Vec::with_capacity((size * size) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let (dx, dy) = ((x - centre).abs(), (y - centre).abs());
+            let (across, along) = (dx.min(dy), dx.max(dy));
+            pixels.push(if across <= core && along <= length {
+                0xffff_ffff
+            } else if across <= edge && along <= length + unit {
+                0xff10_1828
+            } else {
+                0
+            });
+        }
+    }
+    pixels
+}
+/// Made once and kept: the window class holds on to it.
+fn cursor() -> Result<HCURSOR> {
+    static CURSOR: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let made = *CURSOR.get_or_init(|| unsafe {
+        let size = GetSystemMetrics(SM_CXCURSOR).clamp(32, 256);
+        let pixels = cross(size);
+        let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
+        let info = ICONINFO {
+            fIcon: false.into(),
+            xHotspot: (size / 2) as u32,
+            yHotspot: (size / 2) as u32,
+            hbmMask: CreateBitmap(size, size, 1, 1, Some(mask.as_ptr().cast())),
+            hbmColor: CreateBitmap(size, size, 1, 32, Some(pixels.as_ptr().cast())),
+        };
+        let icon = CreateIconIndirect(&info).map_or(0, |icon| icon.0 as usize);
+        let _ = DeleteObject(info.hbmMask.into());
+        let _ = DeleteObject(info.hbmColor.into());
+        icon
+    });
+    if made == 0 {
+        return unsafe { LoadCursorW(None, IDC_CROSS) }.map_err(fail);
+    }
+    Ok(HCURSOR(made as *mut _))
+}
 struct Overlay {
     screen: Rect,
     info: BITMAPINFO,
@@ -294,7 +339,7 @@ impl Overlay {
                 self.buffer[begin..end].copy_from_slice(&self.frozen[begin..end]);
                 for col in 0..w {
                     if col < 2 || col >= w - 2 || row < y + 2 || row >= y + h - 2 {
-                        self.buffer[begin + col as usize] = 0xc2306b;
+                        self.buffer[begin + col as usize] = 0x4c8dff;
                     }
                 }
             }
@@ -401,7 +446,7 @@ pub fn select() -> Result<Option<Capture>> {
             lpfnWndProc: Some(procedure),
             hInstance: module.into(),
             lpszClassName: class,
-            hCursor: LoadCursorW(None, IDC_CROSS).map_err(fail)?,
+            hCursor: cursor()?,
             ..Default::default()
         };
         RegisterClassW(&wc);
@@ -625,6 +670,21 @@ mod tests {
         assert_eq!(small.y + small.h, large.y + large.h);
         assert_eq!(Anchor::new(r, work, 1.).width, 620);
         assert_eq!(Anchor::new(work, work, 1.).place(500.).y, -1440);
+    }
+
+    #[test]
+    fn capture_cursor_has_light_and_dark_parts() {
+        for size in [32, 48, 64] {
+            let pixels = cross(size);
+            let at = |x: i32, y: i32| pixels[(y * size + x) as usize];
+            let (centre, unit) = (size / 2, size / 32);
+            assert_eq!(at(centre, centre), 0xffff_ffff);
+            assert_eq!(at(centre + unit * 2, centre + unit * 6), 0xff10_1828);
+            assert_eq!(at(0, 0), 0);
+        }
+        // The real cursor, not the system fallback.
+        let system = unsafe { LoadCursorW(None, IDC_CROSS) }.unwrap();
+        assert_ne!(cursor().unwrap(), system);
     }
 
     #[test]

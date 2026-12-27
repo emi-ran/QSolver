@@ -182,7 +182,7 @@ const commands: Handlers = {
     editProvider(providerId, ({ keys }) => ({ keys: ids.map((id) => keys.find((item) => item.id === id)!) })),
   list_models: async () => {
     await wait();
-    return ['gemini-helium', 'gemini-4-hydrogen', 'qwen3-vl'];
+    return ['gemini-helium', 'gemini-4-hydrogen', 'qwen3-vl', ...Array.from({ length: 57 }, (_, index) => `cx/model-${index + 1}`)];
   },
   test_provider: async ({ keyId }) => {
     await wait(900);
