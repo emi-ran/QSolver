@@ -113,7 +113,7 @@ export const tr = {
   dark: 'Koyu',
   language: 'Dil',
   legacy: 'Eski sürümden aktar',
-  legacyFound: '{keys} anahtar ve {solutions} çözüm bulundu.',
+  legacyFound: 'Eski sürümden {keys} anahtar ve {solutions} çözüm bulundu.',
   legacyImport: 'Aktar',
   legacyImporting: 'Aktarılıyor',
   legacyDone: '{keys} anahtar ve {solutions} çözüm aktarıldı.',

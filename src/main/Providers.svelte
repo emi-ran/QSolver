@@ -11,7 +11,7 @@
   import Switch from '../lib/components/Switch.svelte';
   import { errorText, t } from '../lib/i18n/index.svelte';
   import { ms } from '../lib/motion';
-  import type { AppError, Provider, UseMode } from '../lib/types';
+  import type { AppError, LegacyStatus, Provider, UseMode } from '../lib/types';
   import KeyList from './KeyList.svelte';
   import ProviderForm from './ProviderForm.svelte';
 
@@ -23,13 +23,19 @@
   let editing = $state<string | null>(null);
   let error = $state<AppError | null>(null);
   let modeError = $state<AppError | null>(null);
+  /** Keys and solutions of QSolver 1, offered while there is no provider yet. */
+  let legacy = $state<LegacyStatus | null>(null);
+  let importing = $state(false);
+  let legacyError = $state<AppError | null>(null);
   let addButton = $state<HTMLButtonElement>();
 
   const modes = $derived((['fixed', 'rotate'] as const).map((value) => ({ value, label: t(value) })));
 
   async function load() {
     try {
-      providers = await call('list_providers');
+      const list = await call('list_providers');
+      if (!list.length) legacy = await call('get_legacy_status').catch(() => null);
+      providers = list;
       error = null;
     } catch (reason) {
       error = toAppError(reason);
@@ -94,6 +100,18 @@
     if (index < providers.length - 1) items.push({ label: t('downMove'), icon: 'down', run: () => move(index, 1) });
     items.push({ label: t('delete'), icon: 'trash', danger: true, run: () => void remove(provider) });
     return items;
+  }
+
+  async function importLegacy() {
+    importing = true;
+    legacyError = null;
+    try {
+      await call('import_legacy');
+      await load();
+    } catch (reason) {
+      legacyError = toAppError(reason);
+    }
+    importing = false;
   }
 
   async function close() {
@@ -194,6 +212,13 @@
         <span class="glyph"><Icon name="providers" /></span>
         <p>{t('noProviders')}</p>
         <button type="button" class="primary" bind:this={addButton} onclick={() => (editing = 'new')}><Icon name="plus" />{t('addProvider')}</button>
+        {#if legacy?.available}
+          <div class="legacy">
+            <p>{t('legacyFound', { keys: legacy.keys, solutions: legacy.solutions })}</p>
+            <button type="button" disabled={importing} onclick={importLegacy}>{importing ? t('legacyImporting') : t('legacyImport')}</button>
+            {#if legacyError}<p class="error-text" role="alert">{errorText(legacyError.code)}</p>{/if}
+          </div>
+        {/if}
       </div>
     {/if}
   {/if}
@@ -212,5 +237,6 @@
   h2, .model { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .off h2, .off .model { color: var(--muted); }
   .empty { display: grid; justify-items: center; gap: 12px; padding: 88px 0; color: var(--muted); }
+  .legacy { display: grid; justify-items: center; gap: 8px; margin-top: 20px; }
   .glyph { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 </style>

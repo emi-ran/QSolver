@@ -52,6 +52,12 @@
     }
   }
 
+  /** Providers offers the same import, so the counts can change from there. */
+  async function refreshLegacy() {
+    const status = await call('get_legacy_status').catch(() => null);
+    if (!importing) legacy = status;
+  }
+
   async function importLegacy() {
     importing = true;
     legacyError = null;
@@ -103,11 +109,11 @@
   }
 
   onMount(() => {
-    const loadLegacy = call('get_legacy_status')
-      .then((status) => (legacy = status))
-      .catch(() => {});
-    void Promise.all([refreshHotkey(), refreshCount(), loadLegacy]).then(() => (ready = true));
-    const stop = on('history-changed', () => void refreshCount());
+    void Promise.all([refreshHotkey(), refreshCount(), refreshLegacy()]).then(() => (ready = true));
+    const stop = on('history-changed', () => {
+      void refreshCount();
+      if (legacy?.available) void refreshLegacy();
+    });
     // The shortcut can be re-registered while the window is open.
     const stopSettings = on('settings-changed', () => void refreshHotkey());
     return () => {
@@ -164,7 +170,7 @@
       </div>
     </div>
 
-    {#if legacy?.available}
+    {#if legacy && (legacy.available || imported)}
       <div class="group">
         <div>
           <div class="row">

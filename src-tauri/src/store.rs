@@ -7,10 +7,11 @@ use std::{
     path::{Path, PathBuf},
 };
 use windows::{
-    core::HSTRING,
+    core::{w, HSTRING},
     Win32::{
         Foundation::{GetLastError, ERROR_NOT_FOUND},
         Security::Credentials::*,
+        System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ},
     },
 };
 
@@ -168,6 +169,30 @@ fn ordered<T>(mut items: Vec<T>, ids: Vec<String>, id_of: impl Fn(&T) -> &str) -
         return Err(err("bad_request"));
     }
     Ok(output)
+}
+/// The language chosen in QSolver 1, which kept it in the registry.
+pub fn old_language() -> Option<Language> {
+    let mut text = [0u16; 16];
+    let mut size = std::mem::size_of_val(&text) as u32;
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("SOFTWARE\\QSolver"),
+            w!("Language"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if read.is_err() {
+        return None;
+    }
+    match String::from_utf16_lossy(&text).get(..2)? {
+        "tr" => Some(Language::Tr),
+        "en" => Some(Language::En),
+        _ => None,
+    }
 }
 impl Store {
     pub fn open(dir: PathBuf, keys: Box<dyn Keys>) -> Result<Self> {
@@ -583,7 +608,6 @@ impl Store {
         let history = root.join("History");
         let items: Vec<OldItem> = read_old(&history.join("history.json"))?;
         let settings: serde_json::Value = read_old(&root.join("settings.json"))?;
-        status.available = !keys.is_empty() || !items.is_empty() || settings.is_object();
         if import && !self.dir.join("settings.json").exists() && settings["TurboMode"] == true {
             self.settings(Settings {
                 answer_only: true,
@@ -685,6 +709,8 @@ impl Store {
             }
             status.solutions += 1;
         }
+        // Only what is not here yet counts; the offer ends once everything is imported.
+        status.available = status.keys + status.solutions > 0;
         Ok(status)
     }
 }
@@ -729,7 +755,9 @@ mod tests {
         fs::write(root.join("History/Screenshots/sample.png"), b"image").unwrap();
         fs::write(root.join("History/history.json"),r#"[{"Id":"abc","QuestionTitle":"İZMİR","LectureTr":"IŞIK","Answer":"BİLGİ","SolutionSteps":"ISLAK","ScreenshotPath":"C:\\old\\sample.png"}]"#).unwrap();
         let mut db = Store::open(root.join("new"), Box::<Fake>::default()).unwrap();
+        assert!(db.legacy(root, false).unwrap().available);
         assert_eq!(db.legacy(root, true).unwrap().keys, 2);
+        assert!(!db.legacy(root, false).unwrap().available);
         let second = db.legacy(root, true).unwrap();
         assert_eq!((second.keys, second.solutions), (0, 0));
         assert!(db.settings.answer_only);

@@ -71,7 +71,14 @@ fn menu_text(language: Language) -> [&'static str; 4] {
     }
 }
 fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let data = store::Store::open(app.path().app_data_dir()?, Box::new(store::Vault))?;
+    let dir = app.path().app_data_dir()?;
+    let first_run = !dir.join("settings.json").exists();
+    let mut data = store::Store::open(dir, Box::new(store::Vault))?;
+    if first_run {
+        if let Some(language) = store::old_language() {
+            data.settings.language = language
+        }
+    }
     let show_settings = data.providers.is_empty();
     let settings = data.settings.clone();
     let handle = app.handle().clone();

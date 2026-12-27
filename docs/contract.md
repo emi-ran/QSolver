@@ -74,6 +74,8 @@ lines up with the selection. The new `solve-state` is emitted before the window 
   one whose keys are all disabled is skipped.
 - `list_models` and `test_provider` use `apiKey` if given, otherwise `keyId`, otherwise the first enabled key.
 - `import_legacy` puts all old keys into one Gemini provider, not one provider per key.
+- `get_legacy_status` counts only what has not been imported yet; `available` is false once nothing is left.
+- Until `settings.json` exists, the language is the one chosen in QSolver 1 (registry), otherwise Turkish.
 
 ## Formats
 

@@ -87,6 +87,8 @@ const theme = params.get('theme');
 if (theme === 'light' || theme === 'dark') settings.theme = theme;
 if (params.get('lang') === 'en') settings.language = 'en';
 settings.hotkey = params.get('hotkey') ?? settings.hotkey;
+let legacy = true;
+const sample = providers.slice(0, 1);
 if (params.get('mock') === 'empty') {
   providers = [];
   history = [];
@@ -221,9 +223,12 @@ const commands: Handlers = {
     history = [];
     emit('history-changed', null);
   },
-  get_legacy_status: () => ({ available: true, keys: 2, solutions: 37 }),
+  get_legacy_status: () => (legacy ? { available: true, keys: 2, solutions: 37 } : { available: false, keys: 0, solutions: 0 }),
   import_legacy: async () => {
     await wait();
+    legacy = false;
+    if (!providers.length) providers = sample;
+    changed();
     return { available: true, keys: 2, solutions: 37 };
   },
   check_update: async () => {

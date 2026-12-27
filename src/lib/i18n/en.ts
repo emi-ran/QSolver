@@ -111,7 +111,7 @@ export const en: typeof tr = {
   dark: 'Dark',
   language: 'Language',
   legacy: 'Import from old version',
-  legacyFound: 'Found: {keys} keys, {solutions} solutions.',
+  legacyFound: 'Found from the old version: {keys} keys, {solutions} solutions.',
   legacyImport: 'Import',
   legacyImporting: 'Importing',
   legacyDone: 'Imported: {keys} keys, {solutions} solutions.',
