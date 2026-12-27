@@ -49,11 +49,12 @@ impl Anchor {
         let logical = |v: f64| (v * scale).round() as i32;
         let width = selection.w.clamp(logical(380.), logical(620.)).min(work.w);
         let left = selection.x.clamp(work.x, work.x + work.w - width);
-        let below = selection.y + selection.h + 10;
+        let gap = logical(10.);
+        let below = selection.y + selection.h + gap;
         let above = below + logical(64.) > work.y + work.h;
         Self {
             left,
-            edge: if above { selection.y - 10 } else { below },
+            edge: if above { selection.y - gap } else { below },
             above,
             width,
             scale,
@@ -115,12 +116,109 @@ fn fail<T>(_: T) -> AppError {
     err("capture_failed")
 }
 
+/// Windows fades hidden windows out; a fading window would end up in the screenshot.
+pub fn window_animation(window: &tauri::WebviewWindow, enabled: bool) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+    let Ok(handle) = window.hwnd() else { return };
+    let disabled = i32::from(!enabled);
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            HWND(handle.0),
+            DWMWA_TRANSITIONS_FORCEDISABLED,
+            (&raw const disabled).cast(),
+            size_of::<i32>() as u32,
+        );
+    }
+}
+pub fn flush_compositor() {
+    unsafe {
+        let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+        let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+    }
+}
+
 pub fn encode(rgb: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     PngEncoder::new(&mut bytes)
         .write_image(rgb, width, height, image::ExtendedColorType::Rgb8)
         .map_err(fail)?;
     Ok(bytes)
+}
+
+fn glyph(ch: char) -> Option<[u8; 7]> {
+    Some(match ch {
+        '3' => [
+            0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110,
+        ],
+        '+' => [
+            0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000,
+        ],
+        '4' => [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        '=' => [
+            0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000,
+        ],
+        '?' => [
+            0b01110, 0b10001, 0b00001, 0b00110, 0b00100, 0b00000, 0b00100,
+        ],
+        _ => return None,
+    })
+}
+
+pub fn test_image_png() -> Result<Vec<u8>> {
+    const TEXT: &str = "3 + 4 = ?";
+    const SCALE: usize = 6;
+    const PAD: usize = 24;
+    const GLYPH_W: usize = 5 * SCALE;
+    const GLYPH_H: usize = 7 * SCALE;
+    const GAP: usize = 2 * SCALE;
+    const SPACE_W: usize = 2 * SCALE;
+
+    let text_w: usize = TEXT
+        .chars()
+        .enumerate()
+        .map(|(i, c)| {
+            let w = if c == ' ' { SPACE_W } else { GLYPH_W };
+            if i == 0 {
+                w
+            } else {
+                GAP + w
+            }
+        })
+        .sum();
+    let width = text_w + PAD * 2;
+    let height = GLYPH_H + PAD * 2;
+    let mut rgb = vec![255u8; width * height * 3];
+
+    let mut cursor_x = PAD;
+    for (i, ch) in TEXT.chars().enumerate() {
+        if i > 0 {
+            cursor_x += GAP;
+        }
+        if let Some(rows) = glyph(ch) {
+            for (ry, bits) in rows.iter().enumerate() {
+                for rx in 0..5 {
+                    if (bits >> (4 - rx)) & 1 == 1 {
+                        for sy in 0..SCALE {
+                            for sx in 0..SCALE {
+                                let x = cursor_x + rx * SCALE + sx;
+                                let y = PAD + ry * SCALE + sy;
+                                let idx = (y * width + x) * 3;
+                                rgb[idx] = 0;
+                                rgb[idx + 1] = 0;
+                                rgb[idx + 2] = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            cursor_x += GLYPH_W;
+        } else {
+            cursor_x += SPACE_W;
+        }
+    }
+    encode(&rgb, width as u32, height as u32)
 }
 struct Overlay {
     screen: Rect,
@@ -392,6 +490,18 @@ fn parse(combo: &str) -> Result<(HOT_KEY_MODIFIERS, u32)> {
                     "ARROWUP" => 38,
                     "ARROWRIGHT" => 39,
                     "ARROWDOWN" => 40,
+                    k if k.len() == 4
+                        && k.starts_with("KEY")
+                        && k.as_bytes()[3].is_ascii_alphabetic() =>
+                    {
+                        k.as_bytes()[3] as u32
+                    }
+                    k if k.len() == 6
+                        && k.starts_with("DIGIT")
+                        && k.as_bytes()[5].is_ascii_digit() =>
+                    {
+                        k.as_bytes()[5] as u32
+                    }
                     k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => {
                         k.as_bytes()[0] as u32
                     }
@@ -494,7 +604,7 @@ mod tests {
             anchor.place(100.),
             Rect {
                 x: -2478,
-                y: -738,
+                y: -733,
                 w: 846,
                 h: 150
             }
@@ -515,5 +625,61 @@ mod tests {
         assert_eq!(small.y + small.h, large.y + large.h);
         assert_eq!(Anchor::new(r, work, 1.).width, 620);
         assert_eq!(Anchor::new(work, work, 1.).place(500.).y, -1440);
+    }
+
+    #[test]
+    fn hotkey_parser_forms() {
+        assert_eq!(
+            parse("Ctrl+Shift+Q").unwrap(),
+            (MOD_NOREPEAT | MOD_CONTROL | MOD_SHIFT, b'Q' as u32)
+        );
+        assert_eq!(
+            parse("Alt+1").unwrap(),
+            (MOD_NOREPEAT | MOD_ALT, b'1' as u32)
+        );
+        assert_eq!(parse("F9").unwrap(), (MOD_NOREPEAT, 120));
+        assert_eq!(
+            parse("Ctrl+ArrowUp").unwrap(),
+            (MOD_NOREPEAT | MOD_CONTROL, 38)
+        );
+        assert_eq!(
+            parse("Super+KeyQ").unwrap(),
+            (MOD_NOREPEAT | MOD_WIN, b'Q' as u32)
+        );
+        assert_eq!(
+            parse("Ctrl+Alt+Digit5").unwrap(),
+            (MOD_NOREPEAT | MOD_CONTROL | MOD_ALT, b'5' as u32)
+        );
+        assert_eq!(
+            parse("Shift+Space").unwrap(),
+            (MOD_NOREPEAT | MOD_SHIFT, 32)
+        );
+        assert_eq!(
+            parse("Ctrl+Numpad7").unwrap(),
+            (MOD_NOREPEAT | MOD_CONTROL, 103)
+        );
+        assert_eq!(parse("").unwrap_err().code, "hotkey_invalid");
+        assert_eq!(parse("Ctrl+").unwrap_err().code, "hotkey_invalid");
+        assert_eq!(parse("Ctrl+A+B").unwrap_err().code, "hotkey_invalid");
+        assert_eq!(parse("Ctrl+F25").unwrap_err().code, "hotkey_invalid");
+        assert_eq!(parse("Ctrl+UnknownKey").unwrap_err().code, "hotkey_invalid");
+    }
+
+    #[test]
+    fn test_image_is_valid_non_blank_png() {
+        let png = test_image_png().unwrap();
+        let img = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+            .unwrap()
+            .to_rgb8();
+        assert!(img.width() > 200 && img.height() > 60);
+        let dark = img
+            .pixels()
+            .filter(|p| p[0] < 128 && p[1] < 128 && p[2] < 128)
+            .count();
+        let light = img
+            .pixels()
+            .filter(|p| p[0] > 200 && p[1] > 200 && p[2] > 200)
+            .count();
+        assert!(dark > 1000 && light > dark);
     }
 }

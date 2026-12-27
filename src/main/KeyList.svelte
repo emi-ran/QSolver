@@ -55,9 +55,11 @@
     return rest;
   }
 
-  function setMode(keyMode: UseMode) {
+  async function setMode(keyMode: UseMode) {
+    const before = provider.keyMode;
     onupdated({ ...provider, keyMode });
-    void attempt(async () => call('save_provider', { provider: { ...input(), keyMode }, apiKey: null }));
+    const saved = await attempt(() => call('save_provider', { provider: { ...input(), keyMode }, apiKey: null }));
+    if (!saved) onupdated({ ...provider, keyMode: before });
   }
 
   function update(key: ProviderKey, patch: { name?: string; enabled?: boolean }) {

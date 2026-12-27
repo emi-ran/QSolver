@@ -76,6 +76,7 @@ async fn degrade_and_remember() {
                 &Settings::default(),
                 b"fake",
                 |_, _| {},
+                || {},
             )
             .await
             .unwrap();
@@ -105,6 +106,7 @@ async fn fallback_until_first_answer() {
                     shown.push(s)
                 }
             },
+            || {},
         )
         .await
         .unwrap();
@@ -124,6 +126,7 @@ async fn fallback_until_first_answer() {
                     visited += 1
                 }
             },
+            || {},
         )
         .await
         .unwrap_err();
@@ -143,7 +146,7 @@ async fn gemini_effort() {
     };
     Service::new()
         .unwrap()
-        .solve(vec![e], &settings, b"fake", |_, _| {})
+        .solve(vec![e], &settings, b"fake", |_, _| {}, || {})
         .await
         .unwrap();
     let requests = server.await.unwrap();
@@ -184,6 +187,7 @@ async fn cancelling_closes_socket() {
                 &Settings::default(),
                 b"fake",
                 |_, _| {},
+                || {},
             )
             .await
     });
@@ -197,4 +201,96 @@ async fn cancelling_closes_socket() {
         .await
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn auth_and_rate_limit_move_to_next_key_other_error_skips_provider() {
+    let make_ep = |id: &str, key: &str, url: &str| Endpoint {
+        key: key.into(),
+        key_id: Some(format!("{id}-{key}")),
+        input: ProviderInput {
+            id: Some(id.into()),
+            kind: Api::Openai,
+            name: id.into(),
+            base_url: url.into(),
+            model: "fake".into(),
+            enabled: true,
+            key_mode: UseMode::Fixed,
+        },
+    };
+    let (url, server) = mock(vec![(401, "invalid"), (429, "rate limit"), (200, OK)]).await;
+    let mut status_events = 0;
+    let s = Service::new()
+        .unwrap()
+        .solve(
+            vec![
+                make_ep("p1", "k1", &url),
+                make_ep("p1", "k2", &url),
+                make_ep("p1", "k3", &url),
+            ],
+            &Settings::default(),
+            b"fake",
+            |_, _| {},
+            || status_events += 1,
+        )
+        .await
+        .unwrap();
+    assert_eq!(s.answers[0].text, "ok");
+    assert_eq!(status_events, 2);
+    assert_eq!(server.await.unwrap().len(), 3);
+
+    // model_not_found skips remaining keys of p1 and moves straight to p2.
+    let (url2, server2) = mock(vec![(404, "model_not_found"), (200, OK)]).await;
+    let mut visited = Vec::new();
+    let s2 = Service::new()
+        .unwrap()
+        .solve(
+            vec![
+                make_ep("p1", "k1", &url2),
+                make_ep("p1", "k2", &url2),
+                make_ep("p2", "k1", &url2),
+            ],
+            &Settings::default(),
+            b"fake",
+            |p, s| {
+                if s.answers.is_empty() {
+                    visited.push(p.name.clone());
+                }
+            },
+            || {},
+        )
+        .await
+        .unwrap();
+    assert_eq!(s2.answers[0].text, "ok");
+    assert_eq!(visited, vec!["p1", "p2"]);
+    assert_eq!(server2.await.unwrap().len(), 2);
+}
+
+#[test]
+fn test_answer_matching() {
+    let make = |kind: Option<Kind>, text: &str| Solution {
+        kind,
+        answers: if text.is_empty() {
+            vec![]
+        } else {
+            vec![Answer {
+                label: None,
+                choice: None,
+                text: text.into(),
+            }]
+        },
+        title: String::new(),
+        subject: String::new(),
+        explanation: String::new(),
+    };
+    assert!(matches_test_answer(&make(Some(Kind::Open), "7")));
+    assert!(matches_test_answer(&make(Some(Kind::Open), "3 + 4 = 7.")));
+    assert!(matches_test_answer(&make(
+        Some(Kind::Blank),
+        "The answer is 7"
+    )));
+    assert!(!matches_test_answer(&make(Some(Kind::Open), "17")));
+    assert!(!matches_test_answer(&make(Some(Kind::Open), "3")));
+    assert!(!matches_test_answer(&make(Some(Kind::None), "7")));
+    assert!(!matches_test_answer(&make(Some(Kind::Open), "")));
 }

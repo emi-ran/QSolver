@@ -38,7 +38,7 @@
   });
   const noQuestion = $derived(!error && solve.kind === 'none' && solve.phase !== 'solving');
   const canExplain = $derived(
-    hasAnswer && !error && !solve.answerOnly && (solve.phase === 'answered' || !!solve.explanation.trim()),
+    hasAnswer && !error && !solve.answerOnly && (solve.phase === 'answered' || !!solve.explanation.trim() || !!solve.error),
   );
   const answerText = $derived(copyValue(solve.answers));
 
@@ -177,6 +177,7 @@
       {#if opened}
         <div class="scroller" bind:this={scroller}>
           <Markdown source={solve.explanation} streaming={solve.phase !== 'done'} />
+          {#if solve.error}<p class="error-text" role="alert">{errorText(solve.error.code)}</p>{/if}
         </div>
       {/if}
     </div>

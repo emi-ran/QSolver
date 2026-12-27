@@ -15,7 +15,7 @@
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'",
       "capabilities": [
         { "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen","core:event:allow-unlisten"] },
-        { "identifier": "answer", "windows": ["answer"], "permissions": ["core:webview:allow-create-webview-window","core:webview:allow-get-all-webviews","core:window:allow-get-all-windows","core:event:allow-emit-to","core:window:allow-show","core:window:allow-set-focus","core:window:allow-unminimize","core:event:allow-listen","core:event:allow-unlisten"] }
+        { "identifier": "answer", "windows": ["answer"], "permissions": ["core:event:allow-listen","core:event:allow-unlisten"] }
       ]
     }
   },

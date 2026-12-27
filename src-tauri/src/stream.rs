@@ -70,7 +70,11 @@ pub fn finish(text: &str, short: bool) -> Result<Solution> {
     let kind = result.kind.as_ref().ok_or_else(bad)?;
     if *kind == Kind::None {
         result.answers.clear()
-    } else if result.answers.is_empty() || result.answers.iter().any(|a| a.text.trim().is_empty()) {
+    } else if result.answers.is_empty()
+        || result.answers.iter().any(|a| {
+            a.text.trim().is_empty() && a.choice.as_deref().is_none_or(|c| c.trim().is_empty())
+        })
+    {
         return Err(bad());
     }
     if short {
@@ -150,7 +154,7 @@ impl Sse {
                     self.text.push_str(delta)
                 }
                 if let Some(reason) = choice["finish_reason"].as_str() {
-                    if reason != "stop" {
+                    if matches!(reason, "length" | "content_filter") {
                         return Err(bad());
                     }
                     self.done = true;
@@ -211,5 +215,46 @@ mod tests {
                 .code,
             "rate_limit"
         );
+    }
+
+    #[test]
+    fn choice_without_text_is_an_answer() {
+        let json = |choice: &str| {
+            format!(
+                r#"{{"kind":"choice","answers":[{{"label":null,"choice":{choice},"text":""}}],"title":"T","subject":"S","explanation":"E"}}"#
+            )
+        };
+        assert_eq!(
+            finish(&json(r#""C""#), false).unwrap().answers[0]
+                .choice
+                .as_deref(),
+            Some("C")
+        );
+        assert!(finish(&json("null"), false).is_err());
+    }
+
+    #[test]
+    fn openai_finish_reasons() {
+        let mut s = Sse::default();
+        s.push(
+            Api::Openai,
+            b"data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"end_turn\"}]}\n\n",
+        )
+        .unwrap();
+        assert!(s.done);
+        assert_eq!(s.text, "ok");
+
+        for reason in ["length", "content_filter"] {
+            let chunk = format!(
+                "data: {{\"choices\":[{{\"delta\":{{\"content\":\"partial\"}},\"finish_reason\":\"{reason}\"}}]}}\n\n"
+            );
+            assert_eq!(
+                Sse::default()
+                    .push(Api::Openai, chunk.as_bytes())
+                    .unwrap_err()
+                    .code,
+                "bad_response"
+            );
+        }
     }
 }

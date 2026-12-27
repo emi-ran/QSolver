@@ -213,6 +213,17 @@ fn retry_time(value: Option<&str>, body: &str) -> Option<chrono::DateTime<chrono
     }
     after(v["error"]["retry_after"].as_f64()?)
 }
+pub fn matches_test_answer(solution: &Solution) -> bool {
+    if matches!(solution.kind, Some(Kind::None)) || solution.answers.is_empty() {
+        return false;
+    }
+    solution.answers.iter().any(|a| {
+        a.text
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|tok| tok == "7")
+    })
+}
+
 pub struct Service {
     client: Client,
     pub rotation: Mutex<crate::rotation::Rotation>,
@@ -317,13 +328,13 @@ impl Service {
         Ok(models)
     }
 
-    pub async fn test(&self, e: Endpoint, s: &Settings, png: &[u8]) -> Result {
+    pub async fn test(&self, e: Endpoint, s: &Settings, png: &[u8]) -> Result<Solution> {
         let result = self.request(&e, s, &STANDARD.encode(png), |_| {}).await;
         self.rotation
             .lock()
             .unwrap()
             .record(&e, result.as_ref().err(), true);
-        result.map(|_| ())
+        result
     }
     pub async fn solve(
         &self,
@@ -331,6 +342,7 @@ impl Service {
         settings: &Settings,
         png: &[u8],
         mut notify: impl FnMut(&ProviderInput, Solution),
+        mut on_status_change: impl FnMut(),
     ) -> Result<Solution> {
         let mut error = err("no_provider");
         let image = STANDARD.encode(png);
@@ -354,7 +366,10 @@ impl Service {
                     .await;
                 match result {
                     Ok(solution) => {
-                        self.rotation.lock().unwrap().record(&endpoint, None, false);
+                        let changed = self.rotation.lock().unwrap().record(&endpoint, None, false);
+                        if changed {
+                            on_status_change();
+                        }
                         return Ok(solution);
                     }
                     Err(e) if shown => return Err(e),
@@ -375,10 +390,14 @@ impl Service {
                                 | "bad_response"
                         ) =>
                     {
-                        self.rotation
-                            .lock()
-                            .unwrap()
-                            .record(&endpoint, Some(&e), false);
+                        let changed =
+                            self.rotation
+                                .lock()
+                                .unwrap()
+                                .record(&endpoint, Some(&e), false);
+                        if changed {
+                            on_status_change();
+                        }
                         if !matches!(e.code, "auth" | "rate_limit") {
                             skipped = p.id.clone();
                         }

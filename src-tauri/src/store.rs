@@ -99,7 +99,7 @@ fn atomic(path: &Path, value: &impl Serialize) -> Result {
 pub struct Store {
     dir: PathBuf,
     db: Connection,
-    keys: Box<dyn Keys>,
+    pub(crate) keys: Box<dyn Keys>,
     pub settings: Settings,
     pub providers: Vec<Provider>,
 }
@@ -734,5 +734,32 @@ mod tests {
             assert_eq!(page.total, 1);
             assert_eq!(db.image(&page.items[0].id).unwrap(), b"image");
         }
+    }
+
+    #[test]
+    fn delete_key_removes_credential() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut db = Store::open(tmp.path().into(), Box::<Fake>::default()).unwrap();
+        let p = db
+            .save(
+                ProviderInput {
+                    id: None,
+                    kind: Api::Gemini,
+                    name: "Gemini".into(),
+                    base_url: GEMINI.into(),
+                    model: MODEL.into(),
+                    enabled: true,
+                    key_mode: UseMode::Fixed,
+                },
+                Some("super-secret-value".into()),
+            )
+            .unwrap();
+        let pid = p.input.id.clone().unwrap();
+        let kid = p.keys[0].id.clone();
+        assert_eq!(db.secret(&kid).unwrap(), "super-secret-value");
+
+        let updated = db.delete_key(&pid, &kid).unwrap();
+        assert!(updated.keys.is_empty());
+        assert_eq!(db.keys.read(&kid).unwrap().as_deref(), Some(""));
     }
 }

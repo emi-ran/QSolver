@@ -23,6 +23,7 @@ struct Backend {
     session: Mutex<session::Session>,
     hotkeys: native::Hotkeys,
     registered: AtomicBool,
+    retry_timer: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     items: Vec<MenuItem<tauri::Wry>>,
     service: api::Service,
 }
@@ -58,20 +59,15 @@ fn open(app: &AppHandle, view: &'static str) {
 fn capture(app: &AppHandle) {
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = session::capture(handle.clone()) {
+        if let Err(e) = session::capture(handle.clone(), false) {
             handle.state::<Backend>().store.lock().unwrap().log(&e);
         }
     });
 }
 fn menu_text(language: Language) -> [&'static str; 4] {
     match language {
-        Language::Tr => [
-            "Soru se\u{e7}",
-            "Ge\u{e7}mi\u{15f}",
-            "Ayarlar",
-            "\u{c7}\u{131}k\u{131}\u{15f}",
-        ],
-        Language::En => ["Select question", "History", "Settings", "Exit"],
+        Language::Tr => ["Soru seç", "Çözümler", "Ayarlar", "Çıkış"],
+        Language::En => ["Select question", "Solutions", "Settings", "Exit"],
     }
 }
 fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -99,10 +95,11 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         session: Mutex::default(),
         hotkeys,
         registered: AtomicBool::new(registered.is_ok()),
+        retry_timer: Mutex::default(),
         items,
         service: api::Service::new()?,
     });
-    WebviewWindowBuilder::new(app, "answer", WebviewUrl::App("answer.html".into()))
+    let bar = WebviewWindowBuilder::new(app, "answer", WebviewUrl::App("answer.html".into()))
         .title("QSolver")
         .inner_size(380., 78.)
         .decorations(false)
@@ -114,6 +111,7 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         .focused(false)
         .visible(false)
         .build()?;
+    native::window_animation(&bar, false);
     TrayIconBuilder::new()
         .icon(app.default_window_icon().ok_or(err("unknown"))?.clone())
         .tooltip("QSolver")

@@ -1,4 +1,4 @@
-﻿use crate::{main_window, menu_text, native, session, store::*, types::*, Backend};
+use crate::{api, main_window, menu_text, native, session, store::*, types::*, Backend};
 use serde::Serialize;
 use std::{sync::atomic::Ordering, time::Instant};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
@@ -47,9 +47,27 @@ pub fn list_providers(data: Data<'_>) -> Vec<Provider> {
     let db = data.store.lock().unwrap();
     data.service.rotation.lock().unwrap().snapshot(&db)
 }
+fn schedule_retry_emit(app: &AppHandle) {
+    let data = app.state::<Backend>();
+    let next = data.service.rotation.lock().unwrap().next_retry_at();
+    let mut timer = data.retry_timer.lock().unwrap();
+    if let Some(handle) = timer.take() {
+        handle.abort();
+    }
+    if let Some(until) = next {
+        let wait = (until - chrono::Utc::now()).to_std().unwrap_or_default()
+            + std::time::Duration::from_millis(100);
+        let handle_app = app.clone();
+        *timer = Some(tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(wait).await;
+            changed(&handle_app);
+        }));
+    }
+}
 pub fn changed(app: &AppHandle) -> Vec<Provider> {
     let list = list_providers(app.state::<Backend>());
     let _ = app.emit("providers-changed", &list);
+    schedule_retry_emit(app);
     list
 }
 fn edit(app: &AppHandle, update: impl FnOnce(&mut Store) -> Result<Provider>) -> Result<Provider> {
@@ -151,22 +169,31 @@ pub async fn test_provider(
         answer_only: true,
         ..data.store.lock().unwrap().settings.clone()
     };
-    let png = native::encode(&[255; 64 * 64 * 3], 64, 64)?;
+    let png = native::test_image_png()?;
     let now = Instant::now();
     let result = data.service.test(target, &settings, &png).await;
     changed(&app);
-    Ok(ProviderTest {
-        ok: result.is_ok(),
-        vision: result.is_ok(),
-        latency_ms: now.elapsed().as_millis() as u64,
-        error: result.err(),
+    Ok(match result {
+        Ok(solution) => ProviderTest {
+            ok: true,
+            vision: api::matches_test_answer(&solution),
+            latency_ms: now.elapsed().as_millis() as u64,
+            error: None,
+        },
+        Err(error) => ProviderTest {
+            ok: false,
+            vision: false,
+            latency_ms: now.elapsed().as_millis() as u64,
+            error: Some(error),
+        },
     })
 }
 #[tauri::command]
 pub async fn start_capture(app: AppHandle) -> Result {
-    session::capture(app)
+    session::capture(app, true)
 }
-#[tauri::command]
+// Off the main thread: session holders wait for the event loop (hwnd, is_visible).
+#[tauri::command(async)]
 pub fn get_solve_state(data: Data<'_>) -> Option<SolveState> {
     data.session.lock().unwrap().state.clone()
 }
@@ -174,7 +201,7 @@ pub fn get_solve_state(data: Data<'_>) -> Option<SolveState> {
 pub async fn retry_solve(app: AppHandle) -> Result {
     session::retry(app)
 }
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cancel_solve(app: AppHandle, data: Data<'_>) {
     data.session.lock().unwrap().cancel(&app)
 }
