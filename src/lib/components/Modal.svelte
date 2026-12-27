@@ -46,14 +46,14 @@
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: var(--bg);
+    background: var(--surface);
     color: var(--ink);
-    box-shadow: var(--shadow);
+    box-shadow: var(--pop);
     width: min(400px, calc(100vw - 32px));
   }
   dialog.wide { width: fit-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-  .body { padding: 16px; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  .body { padding: 20px; }
   dialog[open], dialog[open]::backdrop { animation: in 140ms ease-out; }
   dialog.closing, dialog.closing::backdrop { opacity: 0; transition: opacity 120ms ease-in; animation: none; }
   @keyframes in { from { opacity: 0; } }

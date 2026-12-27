@@ -218,7 +218,7 @@ pub async fn close_answer(app: AppHandle, data: Data<'_>) -> Result {
 }
 #[tauri::command]
 pub async fn open_main(app: AppHandle, view: String) -> Result {
-    if !matches!(view.as_str(), "history" | "settings") {
+    if !matches!(view.as_str(), "history" | "providers" | "settings") {
         return Err(err("bad_request"));
     }
     main_window(&app, &view)

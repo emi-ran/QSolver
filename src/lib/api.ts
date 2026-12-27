@@ -1,4 +1,4 @@
-import type { AppError, Commands, ErrorCode, Events } from './types';
+import type { AppError, Commands, ErrorCode, Events, View } from './types';
 
 export interface Backend {
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
@@ -33,7 +33,7 @@ export function on<K extends keyof Events>(event: K, handler: (payload: Events[K
   return backend.listen(event, handler as (payload: unknown) => void);
 }
 
-export const openSettings = () => call('open_main', { view: 'settings' });
+export const openMain = (view: View) => call('open_main', { view });
 
 export function toAppError(error: unknown): AppError {
   if (error && typeof error === 'object' && 'code' in error) {

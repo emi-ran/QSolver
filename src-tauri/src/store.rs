@@ -114,6 +114,7 @@ pub struct Item {
     answers: Vec<Answer>,
     model: String,
     has_image: bool,
+    duration_ms: Option<u64>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -151,6 +152,7 @@ fn row_item(row: &rusqlite::Row) -> rusqlite::Result<Item> {
         answers: serde_json::from_str(&read(5)?).map_err(|_| rusqlite::Error::InvalidQuery)?,
         model: read(6)?,
         has_image: row.get(7)?,
+        duration_ms: row.get(8)?,
     })
 }
 fn ordered<T>(mut items: Vec<T>, ids: Vec<String>, id_of: impl Fn(&T) -> &str) -> Result<Vec<T>> {
@@ -179,6 +181,11 @@ impl Store {
  CREATE TABLE IF NOT EXISTS imported(source TEXT PRIMARY KEY);",
         )
         .map_err(storage)?;
+        // Added after the first builds, so an existing history may lack it.
+        if db.prepare("SELECT duration FROM history").is_err() {
+            db.execute_batch("ALTER TABLE history ADD COLUMN duration INTEGER")
+                .map_err(storage)?;
+        }
         Ok(Self {
             settings: load(&dir.join("settings.json"))?,
             providers: load(&dir.join("providers.json"))?,
@@ -421,6 +428,7 @@ impl Store {
         png: Option<&[u8]>,
         created: &str,
         source: Option<&str>,
+        duration_ms: Option<u64>,
     ) -> Result<Option<String>> {
         let a = &s.solution;
         if s.phase != "done" || matches!(a.kind, None | Some(Kind::None)) {
@@ -443,7 +451,7 @@ impl Store {
             ));
         }
         tx.execute(
-            "INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO history VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             params![
                 id,
                 created,
@@ -455,7 +463,8 @@ impl Store {
                 png.is_some(),
                 a.explanation,
                 s.provider_name,
-                fold(&search)
+                fold(&search),
+                duration_ms
             ],
         )
         .map_err(storage)?;
@@ -482,7 +491,7 @@ impl Store {
                 |r| r.get(0),
             )
             .map_err(storage)?;
-        let mut stmt=self.db.prepare(&format!("SELECT id,created,kind,title,subject,answers,model,image{filter} ORDER BY created DESC,rowid DESC LIMIT ?3 OFFSET ?4")).map_err(storage)?;
+        let mut stmt=self.db.prepare(&format!("SELECT id,created,kind,title,subject,answers,model,image,duration{filter} ORDER BY created DESC,rowid DESC LIMIT ?3 OFFSET ?4")).map_err(storage)?;
         let items = stmt
             .query_map(params![query, subject, limit, offset], row_item)
             .map_err(storage)?
@@ -491,7 +500,7 @@ impl Store {
         Ok(Page { items, total })
     }
     pub fn detail(&self, id: &str) -> Result<Detail> {
-        self.db.query_row("SELECT id,created,kind,title,subject,answers,model,image,explanation,provider FROM history WHERE id=?",[id],|r|Ok(Detail{item:row_item(r)?,explanation:r.get(8)?,provider_name:r.get(9)?})).map_err(|e|match e{rusqlite::Error::QueryReturnedNoRows=>err("not_found"),_=>storage(e)})
+        self.db.query_row("SELECT id,created,kind,title,subject,answers,model,image,duration,explanation,provider FROM history WHERE id=?",[id],|r|Ok(Detail{item:row_item(r)?,explanation:r.get(9)?,provider_name:r.get(10)?})).map_err(|e|match e{rusqlite::Error::QueryReturnedNoRows=>err("not_found"),_=>storage(e)})
     }
     pub fn subjects(&self) -> Result<Vec<String>> {
         let mut stmt = self
@@ -672,7 +681,7 @@ impl Store {
                             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
                     })
                     .unwrap_or(item.timestamp);
-                self.add(&state, png.as_deref(), &created, Some(&source))?;
+                self.add(&state, png.as_deref(), &created, Some(&source), None)?;
             }
             status.solutions += 1;
         }
@@ -734,6 +743,52 @@ mod tests {
             assert_eq!(page.total, 1);
             assert_eq!(db.image(&page.items[0].id).unwrap(), b"image");
         }
+    }
+
+    #[test]
+    fn older_history_gets_a_duration() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = |title: &str| SolveState {
+            id: String::new(),
+            phase: "done",
+            solution: Solution {
+                kind: Some(Kind::Open),
+                title: title.into(),
+                explanation: "E".into(),
+                ..Solution::default()
+            },
+            provider_name: "P".into(),
+            model: "M".into(),
+            answer_only: false,
+            error: None,
+            history_id: None,
+        };
+        let open = || Store::open(tmp.path().into(), Box::<Fake>::default()).unwrap();
+        let mut db = open();
+        db.add(&state("old"), None, "2026-01-01", None, None)
+            .unwrap();
+        db.db
+            .execute_batch("ALTER TABLE history DROP COLUMN duration")
+            .unwrap();
+        drop(db);
+        let mut db = open();
+        let id = db
+            .add(&state("new"), None, "2026-01-02", None, Some(5800))
+            .unwrap()
+            .unwrap();
+        let items = db.history("", None, 10, 0).unwrap().items;
+        assert_eq!(
+            items
+                .iter()
+                .map(|i| (i.title.as_str(), i.duration_ms))
+                .collect::<Vec<_>>(),
+            [("new", Some(5800)), ("old", None)]
+        );
+        let detail = db.detail(&id).unwrap();
+        assert_eq!(
+            (detail.explanation.as_str(), detail.provider_name.as_str()),
+            ("E", "P")
+        );
     }
 
     #[test]

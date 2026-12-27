@@ -1,5 +1,7 @@
 // Browser-only stand-in for the Rust side. Imported behind import.meta.env.DEV.
 // Bar: /answer.html?state=solving|choice|blank|multi|open|math|long|error|none
+// Main: /index.html?mock=full|empty&theme=light|dark&lang=tr|en&hotkey=...#/history|providers|settings
+// demo=menu|keymenu|add|addkey|test opens that piece of the providers page.
 import type { Backend } from './api';
 import type { Commands, Events, HistoryDetail, Provider, ProviderKey, Settings, SolveState } from './types';
 
@@ -16,9 +18,11 @@ let providers: Provider[] = [
       key('k1', 'Kişisel', 'a1b2'),
       key('k2', 'Okul', 'x9Qe', { status: 'limited', retryAt: new Date(Date.now() + 12 * 60_000).toISOString() }),
       key('k3', 'Yedek', '7fKd', { enabled: false }),
+      key('k4', 'Eski hesap', 'Zp0c', { status: 'invalid' }),
     ],
   },
   { id: 'p2', kind: 'openai', name: 'Ev sunucusu', baseUrl: 'http://192.168.1.20:11434/v1', model: 'qwen3-vl', enabled: true, keyMode: 'fixed', keys: [] },
+  { id: 'p3', kind: 'openai', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'google/gemini-4-hydrogen', enabled: false, keyMode: 'fixed', keys: [key('k5', 'Deneme', 'm3Rt')] },
 ];
 
 /** Only the last 4 characters of a key are ever kept. */
@@ -35,11 +39,12 @@ function editProvider(id: string, edit: (provider: Provider) => Partial<Provider
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
-const samples: Omit<HistoryDetail, 'id' | 'createdAt' | 'model' | 'hasImage' | 'providerName'>[] = [
+const samples: Omit<HistoryDetail, 'id' | 'createdAt' | 'model' | 'hasImage' | 'providerName' | 'durationMs'>[] = [
   { kind: 'choice', title: 'Dili etkileyen olgular', subject: 'Türk Dili', answers: [{ label: null, choice: 'E', text: 'Topografya' }], explanation: 'Din, kültür, zaman ve siyaset dili **doğrudan** etkiler. Topografya, yani yer şekilleri, doğrudan etkilemez.' },
   { kind: 'open', title: 'Gökyüzünün rengi', subject: 'Fizik', answers: [{ label: null, choice: null, text: 'Havadaki moleküller, güneş ışığının mavi kısmını kırmızı kısmından daha çok saçar.' }], explanation: 'Rayleigh saçılması dalga boyunun dördüncü kuvvetiyle ters orantılıdır: $I \\propto \\lambda^{-4}$.' },
   { kind: 'blank', title: 'Cumhuriyetin ilanı', subject: 'Tarih', answers: [{ label: '1', choice: null, text: 'Ankara' }, { label: '2', choice: null, text: '1923' }], explanation: '1. Başkent 13 Ekim 1923’te Ankara oldu.\n2. Cumhuriyet 29 Ekim 1923’te ilan edildi.' },
   { kind: 'choice', title: 'İkinci dereceden denklem', subject: 'Matematik', answers: [{ label: null, choice: 'C', text: '$x = 3$' }], explanation: 'Denklem $x^2 - 6x + 9 = 0$ olarak yazılır:\n\n$$(x-3)^2 = 0$$\n\nBu yüzden tek kök $x = 3$ olur.' },
+  { kind: 'choice', title: 'Aşağıdaki paragrafta altı çizili sözcüğün cümleye kattığı anlam bakımından en uygun seçenek hangisidir', subject: 'Türk Dili', answers: [{ label: null, choice: 'A', text: 'Yazarın, anlattığı olayın üzerinden uzun zaman geçtiğini sezdirmesi' }], explanation: 'Sözcük, geçmişe duyulan özlemi sezdirir.' },
 ];
 
 let history: HistoryDetail[] = Array.from({ length: 120 }, (_, i) => ({
@@ -49,6 +54,7 @@ let history: HistoryDetail[] = Array.from({ length: 120 }, (_, i) => ({
   model: 'gemini-helium',
   providerName: 'Gemini',
   hasImage: true,
+  durationMs: [5800, 12400, null, 400, 31000][i % 5],
 }));
 
 const handlers = new Map<string, Set<(payload: unknown) => void>>();
@@ -77,6 +83,26 @@ const states: Record<string, SolveState> = {
 };
 
 const params = new URLSearchParams(location.search);
+const theme = params.get('theme');
+if (theme === 'light' || theme === 'dark') settings.theme = theme;
+if (params.get('lang') === 'en') settings.language = 'en';
+settings.hotkey = params.get('hotkey') ?? settings.hotkey;
+if (params.get('mock') === 'empty') {
+  providers = [];
+  history = [];
+}
+
+/** Clicks through to a state that a screenshot cannot reach by itself. */
+const demos: Record<string, string[]> = {
+  menu: ['section:nth-of-type(2) .head [aria-haspopup]'],
+  keymenu: ['section li:last-child [aria-haspopup]'],
+  add: ['header .add, .empty button'],
+  addkey: ['section .add'],
+  test: ['section li [aria-haspopup]', ':popover-open [role="menuitem"]'],
+};
+(demos[params.get('demo') ?? ''] ?? []).forEach((selector, step) =>
+  setTimeout(() => document.querySelector<HTMLElement>(`.view:not([hidden]) ${selector}`)?.click(), 600 + step * 300),
+);
 let solve: SolveState | null = states[params.get('state') ?? 'choice'] ?? states.choice;
 let runs = 0;
 

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import { call, on, toAppError } from '../lib/api';
-  import { app, applySettings } from '../lib/app.svelte';
+  import { app, saveSettings } from '../lib/app.svelte';
   import type ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import Switch from '../lib/components/Switch.svelte';
@@ -10,10 +10,11 @@
   import { ms } from '../lib/motion';
   import type { AppError, HotkeyStatus, LegacyStatus, Settings, UpdateInfo } from '../lib/types';
   import HotkeyInput from './HotkeyInput.svelte';
-  import Providers from './Providers.svelte';
 
   let { confirm }: { confirm?: ConfirmDialog } = $props();
 
+  /** The page waits for its first data, so no group pops in afterwards. */
+  let ready = $state(false);
   let hotkey = $state<HotkeyStatus | null>(null);
   let hotkeyError = $state<AppError | null>(null);
   let saveError = $state<AppError | null>(null);
@@ -25,8 +26,8 @@
   let update = $state<UpdateInfo | null>(null);
   let checking = $state(false);
   let dataError = $state<AppError | null>(null);
+  let legacyError = $state<AppError | null>(null);
   let updateError = $state<AppError | null>(null);
-  let queue = Promise.resolve();
 
   const efforts = ['fast', 'balanced', 'deep'] as const;
   const themes = ['system', 'light', 'dark'] as const;
@@ -41,33 +42,24 @@
       .catch(() => 0);
   }
 
-  /** Changes apply at once; saves run one after another and a rejected one is undone. */
-  function save(patch: Partial<Settings>) {
-    const isHotkey = patch.hotkey !== undefined;
-    if (!isHotkey) applySettings({ ...app.settings, ...patch });
-    queue = queue.then(async () => {
-      try {
-        applySettings(await call('save_settings', { settings: { ...app.settings, ...patch } }));
-        saveError = null;
-        if (isHotkey) hotkeyError = null;
-      } catch (reason) {
-        const error = toAppError(reason);
-        if (isHotkey) hotkeyError = error;
-        else saveError = error;
-        applySettings(await call('get_settings').catch(() => app.settings));
-      }
-      if (isHotkey) await refreshHotkey();
-    });
+  async function save(patch: Partial<Settings>) {
+    const error = await saveSettings(patch);
+    if (patch.hotkey !== undefined) {
+      hotkeyError = error;
+      await refreshHotkey();
+    } else {
+      saveError = error;
+    }
   }
 
   async function importLegacy() {
     importing = true;
-    dataError = null;
+    legacyError = null;
     try {
       imported = await call('import_legacy');
       await refreshCount();
     } catch (reason) {
-      dataError = toAppError(reason);
+      legacyError = toAppError(reason);
     }
     importing = false;
   }
@@ -111,91 +103,121 @@
   }
 
   onMount(() => {
-    void refreshHotkey();
-    void refreshCount();
-    void call('get_legacy_status')
+    const loadLegacy = call('get_legacy_status')
       .then((status) => (legacy = status))
       .catch(() => {});
+    void Promise.all([refreshHotkey(), refreshCount(), loadLegacy]).then(() => (ready = true));
     const stop = on('history-changed', () => void refreshCount());
-    return () => void stop.then((unlisten) => unlisten());
+    // The shortcut can be re-registered while the window is open.
+    const stopSettings = on('settings-changed', () => void refreshHotkey());
+    return () => {
+      void stop.then((unlisten) => unlisten());
+      void stopSettings.then((unlisten) => unlisten());
+    };
   });
 </script>
 
-<main>
-  <Providers {confirm} onmode={(providerMode) => save({ providerMode })} />
+{#snippet failure(error: AppError | null)}
+  {#if error}<p class="note error-text" role="alert" transition:slide={{ duration: ms(160) }}>{errorText(error.code)}</p>{/if}
+{/snippet}
 
-  <section>
-    <h2>{t('solution')}</h2>
-    <Segmented label={t('effort')} value={app.settings.effort} options={efforts.map((value) => ({ value, label: t(value) }))} onchange={(effort) => save({ effort })} />
-    <div class="row">
-      <span>{t('answerOnly')}</span>
-      <Switch checked={app.settings.answerOnly} label={t('answerOnly')} onchange={(answerOnly) => save({ answerOnly })} />
-    </div>
-  </section>
-
-  <section>
-    <h2>{t('shortcut')}</h2>
-    <div class="row">
-      <span>{t('shortcutLabel')}</span>
-      <HotkeyInput value={app.settings.hotkey} onrecord={(value) => save({ hotkey: value })} />
-    </div>
-    {#if hotkeyError}<p class="error-text" role="alert" transition:slide={{ duration: ms(180) }}>{errorText(hotkeyError.code)}</p>{/if}
-    {#if hotkey && !hotkey.registered}
-      <p class="error-text" role="alert">{t('notRegistered', { hotkey: hotkey.hotkey })}</p>
-    {/if}
-  </section>
-
-  <section>
-    <h2>{t('appearance')}</h2>
-    <Segmented label={t('theme')} value={app.settings.theme} options={themes.map((value) => ({ value, label: t(value) }))} onchange={(theme) => save({ theme })} />
-    <Segmented
-      label={t('language')}
-      value={app.settings.language}
-      options={[{ value: 'tr', label: 'Türkçe', lang: 'tr' }, { value: 'en', label: 'English', lang: 'en' }] as const}
-      onchange={(language) => save({ language })}
-    />
-    {#if saveError}<p class="error-text" role="alert">{errorText(saveError.code)}</p>{/if}
-  </section>
-
-  {#if legacy?.available}
-    <section>
-      <h2>{t('legacy')}</h2>
+<div class="page">
+  <h1>{t('settings')}</h1>
+  {#if ready}
+    <div class="group">
       <div class="row">
-        <span role="status">{imported ? t('legacyDone', { keys: imported.keys, solutions: imported.solutions }) : t('legacyFound', { keys: legacy.keys, solutions: legacy.solutions })}</span>
-        <button type="button" disabled={importing || !!imported} onclick={importLegacy}>{importing ? t('legacyImporting') : t('legacyImport')}</button>
+        <span>{t('effort')}</span>
+        <Segmented label={t('effort')} value={app.settings.effort} options={efforts.map((value) => ({ value, label: t(value) }))} onchange={(effort) => save({ effort })} />
       </div>
-    </section>
-  {/if}
-
-  <section>
-    <div class="row">
-      <span role="status">{cleared && !historyCount ? t('cleared') : ''}</span>
-      <button type="button" class="danger" disabled={!historyCount} onclick={clearHistory}>{t('clearHistory')}</button>
-    </div>
-    {#if dataError}<p class="error-text" role="alert">{errorText(dataError.code)}</p>{/if}
-  </section>
-
-  <section>
-    <div class="row">
-      <span class="meta">{t('version', { version: update?.current ?? __APP_VERSION__ })}</span>
-      <button type="button" disabled={checking} onclick={checkUpdate}>{checking ? t('checking') : t('checkUpdate')}</button>
-    </div>
-    <div role="status">
-      {#if update && !checking}
+      <div class="row">
+        <span>{t('answerOnly')}</span>
+        <Switch checked={app.settings.answerOnly} label={t('answerOnly')} onchange={(answerOnly) => save({ answerOnly })} />
+      </div>
+      <div>
         <div class="row">
-          <span>{update.newer && update.latest ? t('updateAvailable', { version: update.latest }) : t('upToDate')}</span>
-          {#if update.newer}<button type="button" onclick={openRelease}>{t('openRelease')}</button>{/if}
+          <span>{t('shortcut')}</span>
+          <HotkeyInput value={app.settings.hotkey} onrecord={(value) => save({ hotkey: value })} />
         </div>
-      {/if}
+        {@render failure(hotkeyError)}
+        {#if hotkey && !hotkey.registered}
+          <p class="note error-text" role="alert">{t('notRegistered', { hotkey: hotkey.hotkey })}</p>
+        {/if}
+      </div>
     </div>
-    {#if updateError}<p class="error-text" role="alert">{errorText(updateError.code)}</p>{/if}
-  </section>
-</main>
+
+    <div class="group">
+      <div class="row">
+        <span>{t('theme')}</span>
+        <Segmented label={t('theme')} value={app.settings.theme} options={themes.map((value) => ({ value, label: t(value) }))} onchange={(theme) => save({ theme })} />
+      </div>
+      <div>
+        <div class="row">
+          <span>{t('language')}</span>
+          <Segmented
+            label={t('language')}
+            value={app.settings.language}
+            options={[{ value: 'tr', label: 'Türkçe', lang: 'tr' }, { value: 'en', label: 'English', lang: 'en' }] as const}
+            onchange={(language) => save({ language })}
+          />
+        </div>
+        {@render failure(saveError)}
+      </div>
+    </div>
+
+    {#if legacy?.available}
+      <div class="group">
+        <div>
+          <div class="row">
+            <span class="label">
+              {t('legacy')}
+              <span class="meta" role="status">{imported ? t('legacyDone', { keys: imported.keys, solutions: imported.solutions }) : t('legacyFound', { keys: legacy.keys, solutions: legacy.solutions })}</span>
+            </span>
+            <button type="button" disabled={importing || !!imported} onclick={importLegacy}>{importing ? t('legacyImporting') : t('legacyImport')}</button>
+          </div>
+          {@render failure(legacyError)}
+        </div>
+      </div>
+    {/if}
+
+    <div class="group">
+      <div>
+        <div class="row">
+          <span class="label">
+            {t('historyLabel')}
+            <span class="meta" role="status">{cleared && !historyCount ? t('cleared') : ''}</span>
+          </span>
+          <button type="button" class="danger" disabled={!historyCount} onclick={clearHistory}>{t('clearHistory')}</button>
+        </div>
+        {@render failure(dataError)}
+      </div>
+    </div>
+
+    <div class="group">
+      <div>
+        <div class="row">
+          <span class="label">
+            {t('version', { version: update?.current ?? __APP_VERSION__ })}
+            <span class="meta" role="status">
+              {#if update && !checking}{update.newer && update.latest ? t('updateAvailable', { version: update.latest }) : t('upToDate')}{/if}
+            </span>
+          </span>
+          <span class="buttons">
+            {#if update?.newer && !checking}<button type="button" class="primary" onclick={openRelease}>{t('openRelease')}</button>{/if}
+            <button type="button" disabled={checking} onclick={checkUpdate}>{checking ? t('checking') : t('checkUpdate')}</button>
+          </span>
+        </div>
+        {@render failure(updateError)}
+      </div>
+    </div>
+  {/if}
+</div>
 
 <style>
-  main { max-width: 640px; margin: 0 auto; padding: 24px 24px 32px; }
-  section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 24px 0; border-bottom: 1px solid var(--line); }
-  section:last-child { border-bottom: 0; }
-  main > :global(section:first-child) { padding-top: 0; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 32px; }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 688px; margin: 0 auto; padding: 16px 24px 24px; }
+  h1 { line-height: 32px; margin-bottom: 4px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 46px; padding: 6px 12px 6px 16px; }
+  .label { display: grid; }
+  .label .meta:empty { display: none; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+  .note { padding: 0 16px 10px; font-size: 12px; }
 </style>

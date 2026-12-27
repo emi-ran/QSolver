@@ -4,8 +4,9 @@
   import { call, on, toAppError } from '../lib/api';
   import { app } from '../lib/app.svelte';
   import type ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
+  import Icon from '../lib/components/Icon.svelte';
   import Markdown from '../lib/components/Markdown.svelte';
-  import { dayLabel, timeLabel } from '../lib/format';
+  import { dayLabel, durationLabel, timeLabel } from '../lib/format';
   import { errorText, t } from '../lib/i18n/index.svelte';
   import type { AppError, HistoryItem } from '../lib/types';
   import Detail from './Detail.svelte';
@@ -166,11 +167,17 @@
   <div class={['history', { narrow: narrow.current }]}>
     <section class="side" hidden={narrow.current && !!selected}>
       <div class="filters">
-        <input type="search" placeholder={t('search')} aria-label={t('search')} bind:value={query} oninput={search} />
-        <select aria-label={t('subject')} bind:value={subject} onchange={() => load('reset')}>
-          <option value="">{t('allSubjects')}</option>
-          {#each subjects as name (name)}<option value={name}>{name}</option>{/each}
-        </select>
+        <span class="search">
+          <Icon name="search" />
+          <input type="search" placeholder={t('search')} aria-label={t('search')} bind:value={query} oninput={search} />
+        </span>
+        <span class="select">
+          <select aria-label={t('subject')} bind:value={subject} onchange={() => load('reset')}>
+            <option value="">{t('allSubjects')}</option>
+            {#each subjects as name (name)}<option value={name}>{name}</option>{/each}
+          </select>
+          <Icon name="chevron" />
+        </span>
       </div>
       <!-- The rows are the focusable elements; the container only listens for arrows. -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -194,14 +201,19 @@
                   <span class="answer">
                     {#if item.answers.length}
                       {#each item.answers as answer, index (index)}
-                        {#if index}<span class="meta">·</span>{/if}
-                        {#if answer.choice}<strong>{answer.choice}</strong>{:else}<Markdown source={answer.text} inline />{/if}
+                        {#if index}<span class="sep">·</span>{/if}
+                        {#if answer.choice}<strong>{answer.choice}</strong>{/if}
+                        {#if answer.text.trim()}<span class={{ aside: !!answer.choice }}><Markdown source={answer.text} inline /></span>{/if}
                       {/each}
                     {:else}
                       {t('noQuestion')}
                     {/if}
                   </span>
-                  <span class="meta line">{[item.title || t('untitled'), item.subject, timeLabel(item.createdAt)].filter(Boolean).join(' · ')}</span>
+                  <span class="title">{item.title || t('untitled')}</span>
+                  <span class="meta foot">
+                    <span>{[item.subject, durationLabel(item.durationMs)].filter(Boolean).join(' · ')}</span>
+                    <span>{timeLabel(item.createdAt)}</span>
+                  </span>
                 </button>
               </li>
             {/each}
@@ -222,25 +234,32 @@
 {/if}
 
 <style>
-  .empty { display: grid; justify-items: center; gap: 16px; padding: 96px 24px; text-align: center; }
-  .history { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(100vh - 53px); }
+  .empty { display: grid; justify-items: center; gap: 12px; padding: 120px 24px; text-align: center; color: var(--muted); }
+  .history { display: grid; grid-template-columns: clamp(260px, 38%, 320px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
   .history.narrow { grid-template-columns: minmax(0, 1fr); }
   .side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
   .side[hidden] { display: none; }
   .narrow .side { border-right: 0; }
   .filters { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
-  .list { flex: 1; overflow-y: auto; padding-bottom: 8px; }
-  h3 { padding: 12px 16px 4px; font-size: 12.5px; }
-  ul { margin: 0; padding: 0; list-style: none; }
-  .item {
-    display: grid; justify-content: stretch; gap: 0; width: 100%; padding: 8px 16px;
-    border: 0; border-left: 2px solid transparent; border-radius: 0; text-align: left;
-  }
-  .item[aria-current='true'], .item[aria-current='true']:hover:not(:disabled) { background: var(--subtle); border-left-color: var(--accent); }
+  .narrow .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 180px); }
+  .search { position: relative; display: block; }
+  .search :global(svg) { position: absolute; top: 8px; left: 9px; color: var(--muted); pointer-events: none; }
+  .search input[type='search'] { padding-left: 31px; }
+  .list { flex: 1; overflow-y: auto; scrollbar-gutter: stable; padding: 0 0 8px 8px; }
+  h3 { padding: 12px 8px 4px; }
+  ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  li { min-width: 0; }
+  .item { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 1px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+  .item:hover { background: var(--hover); }
+  .item[aria-current='true'] { background: var(--active); }
   .item:focus-visible { outline-offset: -2px; }
-  .answer, .line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .answer { font-weight: 600; }
-  .answer > :global(* + *) { margin-left: 4px; }
-  .none { padding: 16px; }
-  .detail { min-height: 0; overflow-y: auto; }
+  .answer, .title, .foot span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .answer { font-size: 14px; font-weight: 600; line-height: 22px; }
+  .answer strong { color: var(--accent); font-size: 16px; font-weight: 700; }
+  .answer > :global(* + *) { margin-left: 6px; }
+  .aside, .sep { font-weight: 400; }
+  .foot { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+  .none { padding: 16px 8px; }
+  .detail { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+  .detail > .none { padding: 24px; }
 </style>

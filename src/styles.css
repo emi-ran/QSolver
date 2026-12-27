@@ -1,85 +1,143 @@
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --subtle: #f4f5f7;
-  --line: #d9dde2;
-  --ink: #1d2126;
-  --muted: #59616b;
-  --accent: #c2306b;
+  --bg: #f5f6f8;
+  --side: #eceef2;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --well: #eaecf0;
+  --field: #ffffff;
+  --subtle: #f1f3f6;
+  --hover: rgb(20 30 50 / 0.05);
+  --active: rgb(20 30 50 / 0.09);
+  --line: #e1e4e9;
+  --line-strong: #cbd0d8;
+  --ink: #1b1e24;
+  --muted: #565e6b;
+  --accent: #2456c7;
+  --accent-hover: #1d49ad;
+  --on-accent: #ffffff;
   --danger: #b3261e;
-  --shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  --ok: #1f7a43;
+  --warn: #8a5a00;
+  --thumb: #c3c8d1;
+  --shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  --pop: 0 8px 24px rgb(20 30 50 / 0.16), 0 1px 3px rgb(20 30 50 / 0.1);
   font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.45;
   color: var(--ink);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #1c1e22;
-    --subtle: #26292e;
-    --line: #383d44;
-    --ink: #eceef1;
-    --muted: #a3abb5;
-    --accent: #f07ba8;
-    --danger: #f2857c;
+    --bg: #1a1c20;
+    --side: #151619;
+    --surface: #212429;
+    --raised: #383d46;
+    --well: #181a1e;
+    --field: #191b1f;
+    --subtle: #2a2e34;
+    --hover: rgb(255 255 255 / 0.055);
+    --active: rgb(255 255 255 / 0.095);
+    --line: #30343b;
+    --line-strong: #414751;
+    --ink: #eceef2;
+    --muted: #9ea6b2;
+    --accent: #77aaff;
+    --accent-hover: #93bcff;
+    --on-accent: #0a1a38;
+    --danger: #ff8d84;
+    --ok: #5fca8a;
+    --warn: #e3b355;
+    --thumb: #434954;
     --shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+    --pop: 0 10px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1c1e22;
-  --subtle: #26292e;
-  --line: #383d44;
-  --ink: #eceef1;
-  --muted: #a3abb5;
-  --accent: #f07ba8;
-  --danger: #f2857c;
+  --bg: #1a1c20;
+  --side: #151619;
+  --surface: #212429;
+  --raised: #383d46;
+  --well: #181a1e;
+  --field: #191b1f;
+  --subtle: #2a2e34;
+  --hover: rgb(255 255 255 / 0.055);
+  --active: rgb(255 255 255 / 0.095);
+  --line: #30343b;
+  --line-strong: #414751;
+  --ink: #eceef2;
+  --muted: #9ea6b2;
+  --accent: #77aaff;
+  --accent-hover: #93bcff;
+  --on-accent: #0a1a38;
+  --danger: #ff8d84;
+  --ok: #5fca8a;
+  --warn: #e3b355;
+  --thumb: #434954;
   --shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  --pop: 0 10px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
 * { box-sizing: border-box; }
-html { scrollbar-gutter: stable; background: var(--bg); }
-html.answer-window { scrollbar-gutter: auto; background: transparent; overflow: hidden; }
+html { background: var(--bg); overflow: hidden; }
+html.answer-window { background: transparent; }
 body { margin: 0; }
-h1, h2, h3 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.35; }
+h1 { font-size: 18px; }
+h2 { font-size: 16px; }
 p { margin: 0; }
 
-button, input, select { font: inherit; color: inherit; }
-button {
+/* The standard scrollbar properties would bring the arrow buttons back in WebView2. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--thumb) padding-box; border: 3px solid transparent; border-radius: 8px; min-height: 32px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+:where(button, input, select) { font: inherit; color: inherit; }
+/* :where keeps these at zero specificity, so a component's own class always wins. */
+:where(button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--surface);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 120ms, border-color 120ms, color 120ms, opacity 120ms;
 }
-button:hover:not(:disabled) { background: var(--subtle); }
-button:active:not(:disabled) { background: var(--line); }
-button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-button.primary:hover:not(:disabled) { background: var(--ink); opacity: 0.88; }
-button.quiet { border-color: transparent; background: transparent; color: var(--muted); padding-inline: 8px; }
-button.quiet:hover:not(:disabled) { background: var(--subtle); color: var(--ink); }
-button.icon { width: 32px; padding: 0; }
-button.danger { color: var(--danger); }
+:where(button:hover:not(:disabled)) { background-image: linear-gradient(var(--hover), var(--hover)); }
+:where(button:active:not(:disabled)) { background-image: linear-gradient(var(--active), var(--active)); }
+:where(button:disabled) { opacity: 0.5; cursor: default; }
+:where(button.primary) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+:where(button.primary:hover:not(:disabled)) { border-color: var(--accent-hover); background: var(--accent-hover); }
+:where(button.quiet) { border-color: transparent; background: transparent; color: var(--muted); padding: 0 8px; }
+:where(button.quiet:hover:not(:disabled)) { background: var(--hover); color: var(--ink); }
+:where(button.quiet:active:not(:disabled)) { background: var(--active); }
+:where(button.icon) { flex: none; width: 32px; padding: 0; }
+:where(button.danger) { color: var(--danger); }
 
 input:not([type='radio']):not([type='checkbox']), select {
   width: 100%;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--bg);
+  background: var(--field);
   transition: border-color 120ms;
 }
 input::placeholder { color: var(--muted); }
+/* Our own chevron replaces the system arrow; the wrapper is .select. */
+.select { position: relative; display: block; min-width: 0; }
+.select select { appearance: none; padding-right: 30px; text-overflow: ellipsis; }
+.select option { background: var(--surface); color: var(--ink); }
+.select svg { position: absolute; top: 8px; right: 8px; color: var(--muted); pointer-events: none; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input:not([type='radio']):not([type='checkbox']):focus-visible, select:focus-visible {
@@ -87,7 +145,11 @@ input:not([type='radio']):not([type='checkbox']):focus-visible, select:focus-vis
   border-color: var(--accent);
 }
 
-.meta { font-size: 12.5px; color: var(--muted); }
+/* A bordered group of rows with hairlines between them. */
+.group { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.group > * + * { border-top: 1px solid var(--line); }
+
+.meta { font-size: 12px; color: var(--muted); }
 .error-text { color: var(--danger); }
 .sr-only {
   position: absolute;
@@ -104,10 +166,10 @@ input:not([type='radio']):not([type='checkbox']):focus-visible, select:focus-vis
 .markdown p, .markdown ul, .markdown ol, .markdown pre, .markdown blockquote, .markdown table { margin: 8px 0; }
 .markdown ul, .markdown ol { padding-left: 24px; }
 .markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 600; }
-.markdown code { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 13px; background: var(--subtle); border-radius: 6px; padding: 0 4px; }
+.markdown code { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; background: var(--subtle); border-radius: 6px; padding: 0 4px; }
 .markdown pre { padding: 8px 12px; background: var(--subtle); border-radius: 6px; overflow-x: auto; }
 .markdown pre code { padding: 0; }
-.markdown blockquote { padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); }
+.markdown blockquote { padding-left: 12px; border-left: 2px solid var(--line-strong); color: var(--muted); }
 .markdown table { display: block; overflow-x: auto; border-collapse: collapse; }
 .markdown th, .markdown td { padding: 4px 8px; border: 1px solid var(--line); }
 .markdown .katex-display { margin: 8px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; }

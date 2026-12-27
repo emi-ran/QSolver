@@ -33,6 +33,7 @@
 </Modal>
 
 <style>
-  p { margin: 8px 0 24px; overflow-wrap: anywhere; }
+  p { margin: 8px 0 20px; color: var(--muted); overflow-wrap: anywhere; }
   .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  .buttons button { min-width: 80px; }
 </style>

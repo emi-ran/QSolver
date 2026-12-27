@@ -22,3 +22,7 @@ export function atTime(iso: string) {
   const tens = ['da', 'da', 'de', 'da', 'ta', 'de'];
   return `${time}’${spoken % 10 ? units[spoken % 10] : tens[spoken / 10]}`;
 }
+
+/** Solve time in whole seconds, at least 1; empty when unknown. */
+export const durationLabel = (ms: number | null) =>
+  ms === null ? '' : t('seconds', { count: Math.max(1, Math.round(ms / 1000)) });

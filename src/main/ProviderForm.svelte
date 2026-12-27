@@ -2,6 +2,8 @@
   import { slide } from 'svelte/transition';
   import { untrack } from 'svelte';
   import { call, toAppError } from '../lib/api';
+  import Icon from '../lib/components/Icon.svelte';
+  import Segmented from '../lib/components/Segmented.svelte';
   import { errorText, t } from '../lib/i18n/index.svelte';
   import { ms } from '../lib/motion';
   import { isExposedHttp } from '../lib/net';
@@ -90,17 +92,20 @@
 
 <form onsubmit={submit} oninput={changed} autocomplete="off">
   {#if !initial}
-    <fieldset>
-      <legend>{t('providerType')}</legend>
-      <label class="radio"><input type="radio" name="{uid}-kind" checked={kind === 'gemini'} onchange={() => changeKind('gemini')} />Gemini</label>
-      <label class="radio"><input type="radio" name="{uid}-kind" checked={kind === 'openai'} onchange={() => changeKind('openai')} />{t('customLong')}</label>
-    </fieldset>
+    <div>
+      <Segmented
+        label={t('providerType')}
+        value={kind}
+        options={[{ value: 'gemini', label: 'Gemini' }, { value: 'openai', label: t('customLong') }] as const}
+        onchange={changeKind}
+      />
+    </div>
   {/if}
 
-  <label>{t('name')}<input type="text" bind:value={name} placeholder={defaultName} /></label>
+  <label>{t('name')}<input type="text" bind:value={name} placeholder={defaultName} {@attach (node) => node.focus()} /></label>
 
   {#if kind === 'gemini'}
-    <div><button type="button" class="quiet" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>{t('advanced')}</button></div>
+    <div><button type="button" class="quiet advanced" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>{t('advanced')}<Icon name="chevron" /></button></div>
   {/if}
   {#if kind === 'openai' || advanced}
     <div class="field" transition:slide={{ duration: ms(180) }}>
@@ -156,14 +161,17 @@
 </form>
 
 <style>
-  form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 0; }
-  fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
-  legend { padding: 0 0 4px; }
-  label, .field { display: grid; gap: 4px; }
-  .radio { display: flex; align-items: center; gap: 8px; }
-  .radio input { margin: 0; accent-color: var(--accent); }
+  form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  label, .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  input { font-size: 13.5px; color: var(--ink); }
+  .field p { font-size: 12px; }
+  .field p:empty { display: none; }
+  .advanced { margin-left: -8px; gap: 4px; }
+  .advanced :global(svg) { transition: rotate 160ms; }
+  .advanced[aria-expanded='true'] :global(svg) { rotate: 180deg; }
   .inline { display: flex; gap: 8px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .spacer { flex: 1; }
   p { overflow-wrap: anywhere; }
+  [role='status']:not(:has(p)) { display: none; }
 </style>

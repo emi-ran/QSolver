@@ -8,6 +8,7 @@ export type ErrorCode =
   | 'no_provider' | 'auth' | 'rate_limit' | 'overloaded' | 'network' | 'timeout' | 'bad_request'
   | 'model_not_found' | 'no_vision' | 'bad_response' | 'cancelled' | 'capture_failed' | 'hotkey_taken'
   | 'hotkey_invalid' | 'storage' | 'not_found' | 'unknown';
+export type View = 'history' | 'providers' | 'settings';
 export interface AppError { code: ErrorCode; message: string }
 
 export interface Settings { language: Language; theme: Theme; hotkey: string; effort: Effort; answerOnly: boolean;
@@ -38,7 +39,7 @@ export interface SolveState {
 
 export interface HistoryItem {
   id: string; createdAt: string; kind: QuestionKind; title: string; subject: string;
-  answers: Answer[]; model: string; hasImage: boolean;
+  answers: Answer[]; model: string; hasImage: boolean; durationMs: number | null;
 }
 export interface HistoryDetail extends HistoryItem { explanation: string; providerName: string }
 export interface HistoryPage { items: HistoryItem[]; total: number }
@@ -65,7 +66,7 @@ export interface Commands {
   cancel_solve: [undefined, void];
   resize_answer: [{ height: number }, void];
   close_answer: [undefined, void];
-  open_main: [{ view: 'history' | 'settings' }, void];
+  open_main: [{ view: View }, void];
   list_history: [{ query: string; subject: string | null; limit: number; offset: number }, HistoryPage];
   get_history: [{ id: string }, HistoryDetail];
   get_history_image: [{ id: string }, ArrayBuffer];
@@ -84,5 +85,5 @@ export interface Events {
   'solve-state': SolveState;
   'settings-changed': Settings;
   'history-changed': unknown;
-  navigate: 'history' | 'settings';
+  navigate: View;
 }

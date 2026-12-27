@@ -148,7 +148,7 @@ pub fn capture(app: AppHandle, hide_main: bool) -> Result {
                     || (p.input.kind == Api::Openai && p.keys.is_empty()))
         }) {
             drop(session);
-            return main_window(&app, "settings");
+            return main_window(&app, "providers");
         }
         session.hide(&app)?;
         session.selecting = true;
@@ -249,6 +249,8 @@ fn begin(app: &AppHandle, session: &mut Session, image: Arc<Capture>) -> Result 
         let flush_handle: Arc<Mutex<Option<tauri::async_runtime::JoinHandle<()>>>> =
             Arc::new(Mutex::new(None));
         let mut state = state;
+        let asked = Instant::now();
+        let mut answered_after = None;
         let emit_active = |target_app: &AppHandle, s: &SolveState| {
             let backend = target_app.state::<Backend>();
             let mut session = backend.session.lock().unwrap();
@@ -269,6 +271,7 @@ fn begin(app: &AppHandle, session: &mut Session, image: Arc<Capture>) -> Result 
             }
             state.solution = solution;
             state.phase = "answered";
+            answered_after.get_or_insert_with(|| asked.elapsed().as_millis() as u64);
             let action = throttle.lock().unwrap().push(state.clone(), Instant::now());
             match action {
                 ThrottleAction::EmitNow(s) => emit_active(&app, &s),
@@ -341,7 +344,7 @@ fn begin(app: &AppHandle, session: &mut Session, image: Arc<Capture>) -> Result 
         let save_history = finalize_solve(&mut state, result);
         if save_history {
             let mut db = backend.store.lock().unwrap();
-            match db.add(&state, Some(&image.png), &created, None) {
+            match db.add(&state, Some(&image.png), &created, None, answered_after) {
                 Ok(history_id) => {
                     state.history_id = history_id;
                     if state.history_id.is_some() {

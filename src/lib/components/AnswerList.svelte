@@ -32,10 +32,13 @@
 
 <style>
   .single, li { display: flex; align-items: baseline; gap: 12px; }
+  /* The first text line is centred on the letter, and both on the 32px buttons beside them. */
+  .single { align-items: flex-start; }
+  .letter + .text { padding: 5px 0 6px; }
   ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-  .letter { font-size: 26px; font-weight: 700; line-height: 32px; }
+  .letter { color: var(--accent); font-size: 26px; font-weight: 700; line-height: 32px; }
   .text { min-width: 0; line-height: 21px; }
   .strong { font-size: 18px; font-weight: 600; line-height: 28px; }
   .number { min-width: 16px; font-size: 12.5px; color: var(--muted); }
-  .choice { font-size: 18px; font-weight: 700; }
+  .choice { color: var(--accent); font-size: 18px; font-weight: 700; }
 </style>

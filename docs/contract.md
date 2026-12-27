@@ -12,7 +12,7 @@ and may show `message` as detail. Stored API keys never reach the UI, only their
 | `answer` | `answer.html` | The thin answer bar. Frameless, transparent, always on top, not in the taskbar, not resizable. Created hidden at startup |
 | overlay | native Rust | Region selection. Not a webview |
 
-`main` opens on a view through the URL hash `#/history` or `#/settings`; if it is already open Rust emits `navigate` with `"history"` or `"settings"`.
+`main` opens on a view through the URL hash `#/history`, `#/providers` or `#/settings`; if it is already open Rust emits `navigate` with `"history"`, `"providers"` or `"settings"`.
 
 ## Types
 
@@ -48,7 +48,8 @@ interface SolveState { id: string; phase: 'solving' | 'answered' | 'done' | 'err
   providerName: string; model: string; answerOnly: boolean; error: AppError | null; historyId: string | null }
 
 interface HistoryItem { id: string; createdAt: string; kind: QuestionKind; title: string; subject: string;
-  answers: Answer[]; model: string; hasImage: boolean }
+  answers: Answer[]; model: string; hasImage: boolean;
+  durationMs: number | null /* until the answer was shown; null for older and imported items */ }
 interface HistoryDetail extends HistoryItem { explanation: string; providerName: string }
 interface HistoryPage { items: HistoryItem[]; total: number }
 interface LegacyStatus { available: boolean; keys: number; solutions: number }
@@ -104,7 +105,7 @@ are Markdown with LaTeX in `$...$` and `$$...$$`.
 | `retry_solve` | | same image again |
 | `cancel_solve` | | |
 | `resize_answer` | `height: number` (CSS px) | the bar keeps its width; Rust positions and clamps it |
-| `open_main` | `view: 'history' \| 'settings'` | opens or focuses the main window on that view |
+| `open_main` | `view: 'history' \| 'providers' \| 'settings'` | opens or focuses the main window on that view |
 | `close_answer` | | hides the bar and cancels a running request |
 | `list_history` | `query: string, subject: string \| null, limit: number, offset: number` | `HistoryPage`, newest first |
 | `get_history` | `id` | `HistoryDetail` |
@@ -126,4 +127,4 @@ are Markdown with LaTeX in `$...$` and `$$...$$`.
 | `solve-state` | `SolveState` | Full snapshot, at most every 50 ms while streaming, always for the last one |
 | `settings-changed` | `Settings` | After a save |
 | `history-changed` | | After an add, delete, clear or import |
-| `navigate` | `'history' \| 'settings'` | The tray asks an open main window to switch |
+| `navigate` | `'history' \| 'providers' \| 'settings'` | The tray asks an open main window to switch |

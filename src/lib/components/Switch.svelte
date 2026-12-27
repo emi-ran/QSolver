@@ -7,15 +7,13 @@
 </button>
 
 <style>
-  button, button:hover:not(:disabled), button:active:not(:disabled) {
-    flex: none; width: 36px; min-height: 20px; height: 20px; padding: 2px; justify-content: flex-start;
-    border: 1px solid var(--muted); border-radius: 10px; background: var(--bg);
+  button {
+    flex: none; width: 34px; min-height: 20px; height: 20px; padding: 0 3px; justify-content: flex-start;
+    border: 1px solid var(--muted); border-radius: 10px; background: transparent;
   }
-  span { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 120ms; }
-  button[aria-checked='true'], button[aria-checked='true']:hover:not(:disabled), button[aria-checked='true']:active:not(:disabled) {
-    background: var(--accent); border-color: var(--accent);
-  }
-  [aria-checked='true'] span { background: var(--bg); transform: translateX(16px); }
+  span { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: translate 140ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms; }
+  button[aria-checked='true'] { border-color: var(--accent); background: var(--accent); }
+  [aria-checked='true'] span { background: var(--on-accent); translate: 14px 0; }
   @media (forced-colors: active) {
     span { background: ButtonText; }
     [aria-checked='true'] span { background: Highlight; }

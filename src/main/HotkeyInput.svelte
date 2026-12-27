@@ -42,6 +42,6 @@
 </button>
 
 <style>
-  button { min-width: 180px; }
-  .recording { border-color: var(--accent); }
+  button { min-width: 160px; font-variant-numeric: tabular-nums; }
+  .recording { border-color: var(--accent); color: var(--accent); }
 </style>

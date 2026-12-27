@@ -91,7 +91,7 @@ fn body(e: &Endpoint, settings: &Settings, image: &str, options: Options) -> Val
             let mut v = json!({"model":model,"input":[{"type":"text","text":text},{"type":"image","data":image,"mime_type":"image/png"}],
  "stream":true,"store":false,"response_format":{"type":"text","mime_type":"application/json","schema":schema}});
             if !options.no_effort {
-                v["generation_config"] = json!({"thinking_level":match settings.effort{Effort::Fast=>"minimal",Effort::Balanced=>"medium",Effort::Deep=>"high"}});
+                v["generation_config"] = json!({"thinking_level":match settings.effort{Effort::Fast=>"minimal",Effort::Balanced=>"low",Effort::Deep=>"high"}});
             }
             v
         }

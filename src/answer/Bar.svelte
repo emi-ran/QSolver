@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { call, openSettings, toAppError } from '../lib/api';
+  import { call, openMain, toAppError } from '../lib/api';
   import { copyValue } from '../lib/answers';
   import AnswerList from '../lib/components/AnswerList.svelte';
   import CopyButton from '../lib/components/CopyButton.svelte';
@@ -12,7 +12,7 @@
 
   /** Room around the bar for its shadow. Included in the height sent to resize_answer. */
   const PAD = 12;
-  const SETTINGS_ERRORS: ErrorCode[] = ['no_provider', 'auth', 'model_not_found', 'no_vision'];
+  const PROVIDER_ERRORS: ErrorCode[] = ['no_provider', 'auth', 'model_not_found', 'no_vision'];
 
   let { solve }: { solve: SolveState } = $props();
 
@@ -21,6 +21,8 @@
   let copyButton = $state<CopyButton>();
   let expanded = $state(false);
   let opened = $state(false);
+  let content = $state<HTMLElement>();
+  let tall = $state(false);
   let panelHeight = $state(0);
   let closing = $state(false);
   let actionError = $state<AppError | null>(null);
@@ -61,6 +63,8 @@
     const current = ++sequence;
     await tick();
     if (!row || current !== sequence) return;
+    // Glyphs reach past their line box; only a really long answer may show a scrollbar.
+    tall = !!content && content.scrollHeight > 240;
     const target = expanded && scroller ? scroller.offsetHeight : 0;
     const total = Math.ceil(row.offsetHeight + target + 2 + PAD * 2);
     clearTimeout(shrinkTimer);
@@ -114,9 +118,9 @@
     }
   }
 
-  async function toSettings() {
+  async function toProviders() {
     try {
-      await openSettings();
+      await openMain('providers');
       close();
     } catch {
       trayHint = true;
@@ -141,7 +145,7 @@
 <main class={{ closing }} style:padding="{PAD}px">
   <div class="bar">
     <div class="row" bind:this={row}>
-      <div class="content" role="status">
+      <div class={['content', { tall }]} role="status" bind:this={content}>
         {#if error}
           <span class="message" title={error.message || undefined}>{trayHint ? t('settingsFromTray') : errorText(error.code)}</span>
         {:else if noQuestion}
@@ -153,8 +157,8 @@
         {/if}
       </div>
       <div class="actions">
-        {#if error && SETTINGS_ERRORS.includes(error.code)}
-          <button type="button" onclick={toSettings}>{t('settings')}</button>
+        {#if error && PROVIDER_ERRORS.includes(error.code)}
+          <button type="button" onclick={toProviders}>{t('providers')}</button>
         {:else if error || noQuestion}
           <button type="button" onclick={retry}>{t('retry')}</button>
         {:else if hasAnswer}
@@ -189,9 +193,10 @@
   main.closing { opacity: 0; transform: translateY(4px); pointer-events: none; }
   @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 
-  .bar { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+  .bar { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
   .row { display: flex; align-items: flex-start; gap: 8px; min-height: 52px; padding: 10px 8px 10px 16px; }
-  .content { flex: 1; min-width: 0; min-height: 32px; display: flex; flex-direction: column; justify-content: center; max-height: 240px; overflow-y: auto; }
+  .content { flex: 1; min-width: 0; min-height: 32px; display: flex; flex-direction: column; justify-content: center; max-height: 240px; overflow: hidden; }
+  .content.tall { overflow-y: auto; }
   /* Centred while it fits, scrollable from the top when a long answer does not. */
   .content > :global(*) { flex-shrink: 0; }
   .actions { display: flex; gap: 0; }

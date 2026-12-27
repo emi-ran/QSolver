@@ -7,7 +7,7 @@
   import Icon from '../lib/components/Icon.svelte';
   import Markdown from '../lib/components/Markdown.svelte';
   import Modal from '../lib/components/Modal.svelte';
-  import { dayLabel, timeLabel } from '../lib/format';
+  import { dayLabel, durationLabel, timeLabel } from '../lib/format';
   import { errorText, t } from '../lib/i18n/index.svelte';
   import type { AppError, HistoryDetail } from '../lib/types';
 
@@ -89,23 +89,23 @@
     {const detail = $derived(view.detail)}
     <header>
       <h2>{detail.title || t('untitled')}</h2>
-      <p class="meta">{[detail.subject, dayLabel(detail.createdAt), timeLabel(detail.createdAt)].filter(Boolean).join(' · ')}</p>
+      <p class="meta">{[detail.subject, `${dayLabel(detail.createdAt)} ${timeLabel(detail.createdAt)}`, durationLabel(detail.durationMs)].filter(Boolean).join(' · ')}</p>
     </header>
-    {#if view.image}
-      <button type="button" class="shot" aria-label={t('enlarge')} title={t('enlarge')} onclick={() => viewer?.open()}>
-        <img src={view.image} alt={t('screenshot')} />
-      </button>
-    {/if}
-    <div class="answers">
+    <div class="answers group">
       <div class="value">
         {#if detail.answers.length}<AnswerList answers={detail.answers} kind={detail.kind} />{:else}{t('noQuestion')}{/if}
       </div>
       {#if detail.answers.length}<CopyButton text={copyValue(detail.answers)} />{/if}
     </div>
+    {#if view.image}
+      <button type="button" class="shot" aria-label={t('enlarge')} title={t('enlarge')} onclick={() => viewer?.open()}>
+        <img src={view.image} alt={t('screenshot')} />
+      </button>
+    {/if}
     {#if detail.explanation.trim()}<Markdown source={detail.explanation} />{/if}
     <footer>
       <span class="meta">{t('model')}: {[detail.providerName, detail.model].filter(Boolean).join(' · ')}</span>
-      <button type="button" class="danger" onclick={remove}>{t('delete')}</button>
+      <button type="button" class="quiet danger" onclick={remove}><Icon name="trash" />{t('delete')}</button>
     </footer>
   {/if}
 </article>
@@ -118,15 +118,16 @@
 </Modal>
 
 <style>
-  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 720px; padding: 24px; }
-  .back { justify-self: start; }
-  header { display: grid; gap: 4px; }
-  h2 { overflow-wrap: anywhere; }
-  .shot { justify-self: start; max-width: 100%; padding: 4px; }
-  .shot img { display: block; max-width: 100%; max-height: 200px; }
-  .answers { display: flex; align-items: flex-start; gap: 16px; padding: 12px 0; border-block: 1px solid var(--line); }
+  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 720px; padding: 16px 16px 16px 24px; }
+  .back { justify-self: start; margin: 0 0 -4px -8px; padding-right: 12px; gap: 4px; }
+  header { display: grid; gap: 2px; }
+  h2 { font-size: 18px; overflow-wrap: anywhere; }
+  .answers { display: flex; align-items: flex-start; gap: 16px; padding: 12px 12px 12px 16px; }
   .value { flex: 1; min-width: 0; min-height: 32px; display: grid; align-content: center; user-select: text; }
-  footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .shot { justify-self: start; max-width: 100%; height: auto; padding: 4px; border-color: var(--line); border-radius: 10px; }
+  .shot img { display: block; max-width: 100%; max-height: 180px; border-radius: 6px; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  footer button { margin-left: auto; }
   .large { display: grid; justify-items: end; gap: 8px; }
-  .large img { display: block; max-width: 100%; max-height: calc(100vh - 112px); }
+  .large img { display: block; max-width: 100%; max-height: calc(100vh - 120px); }
 </style>

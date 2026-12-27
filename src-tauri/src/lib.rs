@@ -138,7 +138,7 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         })
         .build(app)?;
     if show_settings {
-        open(app.handle(), "settings")
+        open(app.handle(), "providers")
     }
     Ok(())
 }
